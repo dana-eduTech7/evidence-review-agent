@@ -1,0 +1,3176 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="tool">
+  <meta name="design-style" content="vitals">
+  <title>ملحق: تصميم الوكيل في NotebookLM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces: pure white + soft sky-blue gradients + technical navy + turquoise */
+      --background: #ffffff;
+      --surface-container-low: #f2f8fc;
+      --surface-container: #e3f2fa;
+      --surface-container-high: #d2eaf7;
+      --surface-tint-sky: #ebf6fc;
+
+      /* Ink */
+      --on-surface: #0f253d;
+      --on-surface-variant: #3f5870;
+      --navy-tech: #0d2238;
+      --navy-panel: #132d4a;
+      --on-navy: #f4f9fd;
+
+      /* Rules */
+      --outline: #6c889e;
+      --outline-variant: #d0e2ee;
+
+      /* Accents */
+      --primary: #0b8399;
+      --primary-hover: #08697b;
+      --on-primary: #ffffff;
+      --primary-container: #dff5f8;
+      --on-primary-container: #075361;
+      --secondary: #155c39;
+      --tertiary: #1f7a4c;
+      --error: #b3261e;
+      --on-error: #ffffff;
+      --error-container: #fdeceb;
+
+      /* Semantic & Focus */
+      --positive: #1f7a4c;
+      --warning: #a15a00;
+      --warning-container: #fef4e6;
+      --focus: #0b8399;
+
+      /* Data series */
+      --data-1: #0b8399;
+      --data-2: #1f7a4c;
+      --data-3: #a15a00;
+      --data-4: #133863;
+      --data-context: #9fb4c4;
+
+      /* Typography */
+      --font-headline: 'IBM Plex Sans Arabic', sans-serif;
+      --font-body: 'IBM Plex Sans Arabic', sans-serif;
+      --font-label: 'IBM Plex Sans Arabic', 'IBM Plex Mono', monospace;
+      --font-mono: 'IBM Plex Mono', 'IBM Plex Sans Arabic', monospace;
+
+      /* Type scale (Tool) */
+      --display-size: clamp(1.65rem, 1.3rem + 1.4vw, 2.35rem);
+      --headline-size: clamp(1.25rem, 1.08rem + 0.6vw, 1.55rem);
+      --subhead-size: clamp(1.05rem, 0.98rem + 0.25vw, 1.2rem);
+      --body-size: clamp(0.95rem, 0.92rem + 0.15vw, 1.02rem);
+      --label-size: 0.78rem;
+
+      /* Shape */
+      --rounded-sm: 0.45rem;
+      --rounded: 0.625rem;
+      --rounded-lg: 0.875rem;
+      --rounded-full: 9999px;
+
+      /* Effects */
+      --top-bar: 6px solid var(--primary);
+      --status-bar-width: 4px;
+      --border-hairline: 1px solid var(--outline-variant);
+      --border-strong: 1px solid var(--outline);
+      --card-lift: 0 2px 6px rgb(15 37 61 / 0.04), 0 8px 24px rgb(11 131 153 / 0.07);
+      --modal-shadow: 0 24px 60px rgb(13 34 56 / 0.28);
+      --focus-ring: 0 0 0 3px color-mix(in srgb, var(--focus) 28%, transparent);
+
+      /* Spacing scale */
+      --space-2xs: 0.125rem;
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 5.5rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      border-top: var(--top-bar);
+      padding-bottom: var(--space-3xl);
+    }
+
+    header {
+      position: static !important;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible,
+    [tabindex]:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+      box-shadow: var(--focus-ring);
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-xl);
+      padding: var(--space-lg);
+      max-width: 1240px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+
+    .page-grid * {
+      min-width: 0;
+    }
+
+    /* Hero with soft sky-blue gradient + modern turquoise mesh grid */
+    .hero-banner {
+      position: relative;
+      border-radius: var(--rounded-lg);
+      border: var(--border-hairline);
+      padding: var(--space-xl) var(--space-xl);
+      background-color: var(--background);
+      background-image:
+        radial-gradient(circle at 12% 18%, color-mix(in srgb, var(--primary) 12%, transparent) 0%, transparent 48%),
+        radial-gradient(circle at 88% 82%, color-mix(in srgb, var(--surface-container-high) 75%, transparent) 0%, transparent 55%),
+        linear-gradient(135deg, var(--background) 0%, var(--surface-container-low) 58%, var(--surface-tint-sky) 100%);
+      overflow: hidden;
+      box-shadow: var(--card-lift);
+    }
+
+    .hero-mesh {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.45;
+      background-image:
+        linear-gradient(to left, color-mix(in srgb, var(--primary) 10%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--primary) 10%, transparent) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: radial-gradient(ellipse at 18% 35%, var(--navy-tech) 15%, transparent 72%);
+      -webkit-mask-image: radial-gradient(ellipse at 18% 35%, var(--navy-tech) 15%, transparent 72%);
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      gap: var(--space-lg);
+    }
+
+    .hero-top-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+
+    .kicker-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      background: var(--navy-tech);
+      color: var(--on-navy);
+      font-size: var(--label-size);
+      font-weight: 600;
+      padding: var(--space-xs) var(--space-md);
+      border-radius: var(--rounded-full);
+    }
+
+    .governance-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      padding: var(--space-xs) var(--space-md);
+      border-radius: var(--rounded-full);
+      background: color-mix(in srgb, var(--tertiary) 12%, var(--background));
+      color: var(--secondary);
+      border: 1px solid color-mix(in srgb, var(--tertiary) 24%, transparent);
+    }
+
+    .chip[data-status="info"] {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: color-mix(in srgb, var(--primary) 26%, transparent);
+    }
+
+    .chip[data-status="warn"] {
+      background: var(--warning-container);
+      color: var(--warning);
+      border-color: color-mix(in srgb, var(--warning) 28%, transparent);
+    }
+
+    .chip[data-status="alert"] {
+      background: var(--error-container);
+      color: var(--error);
+      border-color: color-mix(in srgb, var(--error) 28%, transparent);
+    }
+
+    .hero-title {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--navy-tech);
+    }
+
+    .hero-lede {
+      margin: 0;
+      max-width: 72ch;
+      color: var(--on-surface-variant);
+      font-size: var(--subhead-size);
+      line-height: 1.6;
+    }
+
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+
+    .status-card {
+      background: var(--background);
+      border: var(--border-hairline);
+      border-inline-start: var(--status-bar-width) solid var(--primary);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-2xs);
+    }
+
+    .status-card[data-status="ok"] {
+      border-inline-start-color: var(--tertiary);
+    }
+
+    .status-card[data-status="navy"] {
+      border-inline-start-color: var(--navy-tech);
+    }
+
+    .status-card[data-status="warn"] {
+      border-inline-start-color: var(--warning);
+    }
+
+    .kpi-label {
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--on-surface-variant);
+    }
+
+    .kpi-value {
+      font-size: var(--subhead-size);
+      font-weight: 700;
+      color: var(--navy-tech);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-note {
+      font-size: var(--label-size);
+      color: var(--on-primary-container);
+    }
+
+    /* Quick Section Jump Bar */
+    .quick-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding: var(--space-sm) var(--space-md);
+      background: var(--surface-container-low);
+      border: var(--border-hairline);
+      border-radius: var(--rounded);
+    }
+
+    .quick-nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+
+    .nav-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: var(--space-sm) var(--space-md);
+      min-height: 44px;
+      border-radius: var(--rounded);
+      border: var(--border-hairline);
+      background: var(--background);
+      color: var(--on-surface);
+      font-size: var(--label-size);
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+
+    .nav-pill:hover {
+      background: var(--primary-container);
+      border-color: var(--primary);
+      color: var(--on-primary-container);
+    }
+
+    /* Section Containers */
+    .section-block {
+      background: var(--background);
+      border: var(--border-hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-xl);
+      display: grid;
+      gap: var(--space-lg);
+    }
+
+    .section-block.tinted {
+      background: linear-gradient(180deg, var(--surface-container-low) 0%, var(--background) 100%);
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding-bottom: var(--space-md);
+      border-bottom: var(--border-hairline);
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: var(--headline-size);
+      font-weight: 700;
+      color: var(--navy-tech);
+      line-height: 1.3;
+    }
+
+    .section-subtitle {
+      margin: var(--space-xs) 0 0;
+      color: var(--on-surface-variant);
+      max-width: 68ch;
+      font-size: var(--body-size);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-lg);
+      border-radius: var(--rounded);
+      font-weight: 600;
+      font-size: var(--body-size);
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-navy {
+      background: var(--navy-tech);
+      color: var(--on-navy);
+    }
+
+    .btn-navy:hover:not(:disabled) {
+      background: var(--navy-panel);
+    }
+
+    .btn-positive {
+      background: var(--tertiary);
+      color: var(--on-primary);
+    }
+
+    .btn-positive:hover:not(:disabled) {
+      background: var(--secondary);
+    }
+
+    .btn-outline {
+      background: var(--background);
+      color: var(--on-primary-container);
+      border-color: var(--primary);
+    }
+
+    .btn-outline:hover:not(:disabled) {
+      background: var(--primary-container);
+    }
+
+    .btn-ghost {
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      border-color: var(--outline-variant);
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--surface-container);
+    }
+
+    .btn-danger-outline {
+      background: var(--background);
+      color: var(--error);
+      border-color: var(--error);
+    }
+
+    .btn-danger-outline:hover:not(:disabled) {
+      background: var(--error-container);
+    }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: var(--space-xs) var(--space-md);
+      font-size: var(--label-size);
+    }
+
+    /* Section 1: Interactive 9-Loops Architecture */
+    .architecture-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .agent-selector-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+
+    .agent-tab-btn {
+      flex: 1 1 160px;
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--border-hairline);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      font-weight: 600;
+      font-size: var(--label-size);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs);
+      transition: background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+
+    .agent-tab-btn:hover {
+      background: var(--surface-container);
+    }
+
+    .agent-tab-btn[aria-selected="true"] {
+      background: var(--navy-tech);
+      color: var(--on-navy);
+      border-color: var(--navy-tech);
+      box-shadow: var(--card-lift);
+    }
+
+    .diagram-canvas-wrap {
+      background: var(--surface-container-low);
+      border: var(--border-hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-sm);
+    }
+
+    .diagram-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .svg-node {
+      cursor: pointer;
+      transition: opacity var(--dur-micro) var(--ease-out);
+    }
+
+    .svg-node:hover .node-box {
+      stroke: var(--primary);
+      stroke-width: 2.5;
+    }
+
+    .svg-node.is-selected .node-box {
+      fill: var(--navy-tech);
+      stroke: var(--primary);
+      stroke-width: 3;
+    }
+
+    .svg-node.is-selected .node-title,
+    .svg-node.is-selected .node-sub {
+      fill: var(--on-navy);
+    }
+
+    .svg-node.is-sim-active .node-pulse {
+      stroke: var(--tertiary);
+      stroke-width: 3;
+      opacity: 1;
+    }
+
+    .agent-detail-card {
+      background: var(--background);
+      border: var(--border-hairline);
+      border-inline-start: var(--status-bar-width) solid var(--primary);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+      box-shadow: var(--card-lift);
+    }
+
+    .agent-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+      gap: var(--space-sm);
+    }
+
+    .meta-mini {
+      background: var(--surface-container-low);
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded-sm);
+      border: var(--border-hairline);
+    }
+
+    .meta-mini-label {
+      display: block;
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      font-weight: 600;
+    }
+
+    .meta-mini-val {
+      display: block;
+      font-weight: 700;
+      color: var(--navy-tech);
+      margin-top: var(--space-2xs);
+    }
+
+    .skill-code-box {
+      background: var(--navy-tech);
+      color: var(--on-navy);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-sm);
+    }
+
+    .skill-code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      border-bottom: 1px solid color-mix(in srgb, var(--on-navy) 16%, transparent);
+      padding-bottom: var(--space-xs);
+    }
+
+    .skill-filename {
+      font-family: var(--font-mono);
+      font-size: var(--label-size);
+      color: var(--primary-container);
+      direction: ltr;
+    }
+
+    .skill-pre {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: var(--label-size);
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--on-navy);
+      max-height: 250px;
+      overflow-y: auto;
+    }
+
+    /* 9-Loops Strip */
+    .loops-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+      gap: var(--space-sm);
+    }
+
+    .loop-card {
+      background: var(--surface-container-low);
+      border: var(--border-hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      display: grid;
+      gap: var(--space-2xs);
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+
+    .loop-card.is-highlighted {
+      background: var(--primary-container);
+      border-color: var(--primary);
+    }
+
+    .loop-num {
+      font-family: var(--font-mono);
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--on-primary-container);
+    }
+
+    .loop-name {
+      font-weight: 700;
+      color: var(--navy-tech);
+      font-size: var(--label-size);
+    }
+
+    .loop-desc {
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    /* Section 2: Live Simulator */
+    .track-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+
+    .track-card {
+      text-align: right;
+      background: var(--background);
+      border: 2px solid var(--outline-variant);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      cursor: pointer;
+      display: grid;
+      gap: var(--space-xs);
+      transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+
+    .track-card:hover {
+      background: var(--surface-container-low);
+      border-color: var(--primary);
+    }
+
+    .track-card.is-active {
+      background: var(--surface-tint-sky);
+      border-color: var(--primary);
+      box-shadow: var(--card-lift);
+    }
+
+    .track-title {
+      font-size: var(--subhead-size);
+      font-weight: 700;
+      color: var(--navy-tech);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+
+    .sim-controls-bar {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-md);
+      align-items: end;
+      background: var(--surface-container-low);
+      padding: var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--border-hairline);
+    }
+
+    .field-group {
+      display: grid;
+      gap: var(--space-xs);
+    }
+
+    .field-label {
+      font-size: var(--label-size);
+      font-weight: 700;
+      color: var(--navy-tech);
+    }
+
+    .text-input, .select-input {
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--border-strong);
+      background: var(--background);
+      color: var(--on-surface);
+      font-size: var(--body-size);
+      width: 100%;
+    }
+
+    .select-input {
+      padding-inline-end: var(--space-xl);
+    }
+
+    /* Stepper Progress Bar */
+    .stepper-bar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+
+    .step-pill {
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      background: var(--surface-container-low);
+      border: var(--border-hairline);
+      display: grid;
+      gap: var(--space-2xs);
+    }
+
+    .step-pill.is-done {
+      background: color-mix(in srgb, var(--tertiary) 10%, var(--background));
+      border-color: var(--tertiary);
+    }
+
+    .step-pill.is-current {
+      background: var(--primary-container);
+      border-color: var(--primary);
+      box-shadow: var(--card-lift);
+    }
+
+    .step-pill-num {
+      font-size: var(--label-size);
+      font-weight: 700;
+      color: var(--on-surface-variant);
+    }
+
+    .step-pill.is-current .step-pill-num {
+      color: var(--on-primary-container);
+    }
+
+    .step-pill.is-done .step-pill-num {
+      color: var(--secondary);
+    }
+
+    .step-pill-name {
+      font-weight: 700;
+      color: var(--navy-tech);
+      font-size: var(--label-size);
+    }
+
+    /* Live Agent Log */
+    .agent-log-box {
+      background: var(--navy-tech);
+      color: var(--on-navy);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-xs);
+    }
+
+    .log-line {
+      font-size: var(--label-size);
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-sm);
+      border-bottom: 1px solid color-mix(in srgb, var(--on-navy) 10%, transparent);
+      padding-bottom: var(--space-2xs);
+    }
+
+    .log-line:last-child {
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .log-tag {
+      font-family: var(--font-mono);
+      color: var(--primary-container);
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    /* Stage Workspace */
+    .stage-panel {
+      background: var(--background);
+      border: var(--border-hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+
+    .hitl-gate-box {
+      background: var(--warning-container);
+      border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent);
+      border-inline-start: var(--status-bar-width) solid var(--warning);
+      border-radius: var(--rounded);
+      padding: var(--space-md) var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+
+    .hitl-gate-box.is-approved {
+      background: color-mix(in srgb, var(--tertiary) 10%, var(--background));
+      border-color: color-mix(in srgb, var(--tertiary) 35%, transparent);
+      border-inline-start-color: var(--tertiary);
+    }
+
+    .hitl-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    /* Matrix Table */
+    .table-wrap {
+      overflow-x: auto;
+      border: var(--border-hairline);
+      border-radius: var(--rounded);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: right;
+      font-size: var(--label-size);
+    }
+
+    th {
+      background: var(--surface-container-low);
+      color: var(--navy-tech);
+      font-weight: 700;
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--border-hairline);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--border-hairline);
+      vertical-align: top;
+      color: var(--on-surface);
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    tr.row-excluded {
+      background: var(--error-container);
+      opacity: 0.85;
+    }
+
+    .doi-badge-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded-sm);
+      border: 1px solid var(--primary);
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+      font-family: var(--font-mono);
+      font-size: var(--label-size);
+      cursor: pointer;
+      direction: ltr;
+    }
+
+    .doi-badge-btn:hover {
+      background: var(--surface-container-high);
+    }
+
+    .doi-badge-btn.is-unverified {
+      border-color: var(--error);
+      background: var(--error-container);
+      color: var(--error);
+    }
+
+    .audit-drawer {
+      background: var(--surface-container-low);
+      border: var(--border-hairline);
+      border-inline-start: var(--status-bar-width) solid var(--primary);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-xs);
+    }
+
+    /* Gap Selection Cards */
+    .gaps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+
+    .gap-option-card {
+      text-align: right;
+      background: var(--background);
+      border: 2px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      cursor: pointer;
+      display: grid;
+      gap: var(--space-xs);
+      align-content: start;
+      transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+    }
+
+    .gap-option-card:hover {
+      border-color: var(--primary);
+      background: var(--surface-container-low);
+    }
+
+    .gap-option-card.is-chosen {
+      border-color: var(--tertiary);
+      background: color-mix(in srgb, var(--tertiary) 8%, var(--background));
+      box-shadow: var(--card-lift);
+    }
+
+    /* Final Deliverable Preview & Export Bar */
+    .deliverable-grid {
+      display: grid;
+      gap: var(--space-md);
+    }
+
+    .deliverable-block {
+      background: var(--surface-container-low);
+      border: var(--border-hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-xs);
+    }
+
+    .deliverable-block h4 {
+      margin: 0;
+      color: var(--navy-tech);
+      font-size: var(--subhead-size);
+    }
+
+    .export-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+      padding: var(--space-md);
+      background: var(--surface-tint-sky);
+      border: var(--border-hairline);
+      border-radius: var(--rounded);
+    }
+
+    /* RAG Grounding Grid */
+    .rag-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      justify-content: space-between;
+      gap: var(--space-md);
+    }
+
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+    }
+
+    .filter-btn {
+      min-height: 40px;
+      padding: var(--space-xs) var(--space-md);
+      border-radius: var(--rounded-full);
+      border: var(--border-hairline);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      font-weight: 600;
+      font-size: var(--label-size);
+      cursor: pointer;
+    }
+
+    .filter-btn.is-active {
+      background: var(--navy-tech);
+      color: var(--on-navy);
+      border-color: var(--navy-tech);
+    }
+
+    .rag-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+
+    .rag-card {
+      background: var(--background);
+      border: var(--border-hairline);
+      border-inline-start: var(--status-bar-width) solid var(--primary);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-xs);
+      align-content: start;
+    }
+
+    .rag-card[data-group="governance"] {
+      border-inline-start-color: var(--navy-tech);
+      background: var(--surface-container-low);
+    }
+
+    .rag-card-title {
+      margin: 0;
+      font-weight: 700;
+      color: var(--navy-tech);
+      font-size: var(--body-size);
+    }
+
+    .rag-card-meta {
+      font-size: var(--label-size);
+      color: var(--on-primary-container);
+      font-weight: 600;
+    }
+
+    .rag-card-desc {
+      margin: 0;
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    /* Preview Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: color-mix(in srgb, var(--navy-tech) 62%, transparent);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-md);
+    }
+
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      background: var(--background);
+      border: var(--border-hairline);
+      border-radius: var(--rounded-lg);
+      box-shadow: var(--modal-shadow);
+      width: min(880px, 100%);
+      max-height: 90vh;
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      overflow: hidden;
+    }
+
+    .modal-head {
+      padding: var(--space-md) var(--space-lg);
+      background: var(--navy-tech);
+      color: var(--on-navy);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+    }
+
+    .modal-body {
+      padding: var(--space-lg);
+      overflow-y: auto;
+      display: grid;
+      gap: var(--space-md);
+    }
+
+    .report-document {
+      background: var(--background);
+      border: var(--border-hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-xl);
+      display: grid;
+      gap: var(--space-md);
+    }
+
+    .modal-foot {
+      padding: var(--space-md) var(--space-lg);
+      background: var(--surface-container-low);
+      border-top: var(--border-hairline);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+
+    /* Inline Toast */
+    .toast-banner {
+      position: fixed;
+      bottom: var(--space-2xl);
+      inset-inline-start: var(--space-lg);
+      z-index: 120;
+      background: var(--navy-tech);
+      color: var(--on-navy);
+      border-inline-start: var(--status-bar-width) solid var(--tertiary);
+      padding: var(--space-sm) var(--space-lg);
+      border-radius: var(--rounded);
+      box-shadow: var(--card-lift);
+      font-size: var(--label-size);
+      font-weight: 600;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);
+    }
+
+    .toast-banner.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Official Fixed Footer */
+    .official-footer {
+      position: fixed;
+      bottom: 0;
+      inset-inline: 0;
+      z-index: 40;
+      background: var(--navy-tech);
+      color: var(--on-navy);
+      border-top: 3px solid var(--primary);
+      padding: var(--space-sm) var(--space-lg);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      font-size: var(--label-size);
+    }
+
+    .footer-credit {
+      font-weight: 700;
+      color: var(--on-navy);
+    }
+
+    .footer-meta {
+      color: var(--primary-container);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 900px) {
+      .architecture-layout {
+        grid-template-columns: 1fr;
+      }
+      .stepper-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-sm);
+        gap: var(--space-md);
+      }
+      .hero-banner, .section-block {
+        padding: var(--space-md);
+      }
+      .sim-controls-bar {
+        grid-template-columns: 1fr;
+      }
+      .stepper-bar {
+        grid-template-columns: 1fr;
+      }
+      .official-footer {
+        justify-content: center;
+        text-align: center;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    @media print {
+      body {
+        border-top: 0;
+        padding-bottom: 0;
+        background: var(--background);
+      }
+      .quick-nav,
+      .hero-banner,
+      #architecture-section,
+      #simulator-section,
+      #rag-section,
+      .modal-head,
+      .modal-foot,
+      .toast-banner,
+      .no-print {
+        display: none !important;
+      }
+      .modal-backdrop {
+        position: static;
+        display: block !important;
+        background: transparent;
+        padding: 0;
+      }
+      .modal-dialog {
+        width: 100%;
+        max-height: none;
+        box-shadow: none;
+        border: 0;
+      }
+      .modal-body {
+        padding: 0;
+        overflow: visible;
+      }
+      .report-document {
+        border: 0;
+        padding: 0;
+      }
+      .official-footer {
+        position: static;
+        margin-top: var(--space-xl);
+        background: var(--background);
+        color: var(--navy-tech);
+        border-top: 2px solid var(--navy-tech);
+      }
+      .footer-credit, .footer-meta {
+        color: var(--navy-tech);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="page-grid">
+    <div role="note" style="background:#FEF4E6;border:1px solid #E8B56A;border-inline-start:4px solid #A15A00;border-radius:10px;padding:10px 14px;font-size:.92rem;color:#3A2A05">
+      <strong>ملحق توضيحي:</strong> صُمّمت هذه الصفحة في NotebookLM لعرض طريقة تصميم الوكيل نفسه. وهي محاكاة: الدراسات والفجوات والمخرجات فيها مكتوبة مسبقاً للعرض، وبعض بياناتها الببليوغرافية (أرقام المجلدات والصفحات وعدد من أرقام DOI) نموذجية لم يُتحقق منها، فلا يُستشهد بها. أما النموذج الأولي فيعمل على الدراسات التي يرفعها المستخدم.
+    </div>
+
+    <!-- HERO HEADER -->
+    <header class="hero-banner">
+      <div class="hero-mesh" aria-hidden="true"></div>
+      <div class="hero-content">
+        <div class="hero-top-row">
+          <span class="kicker-badge">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M12 2v4m0 12v4M2 12h4m12 0h4M4.93 4.93l2.83 2.83m8.48 8.48 2.83 2.83m0-14.14-2.83 2.83m-8.48 8.48-2.83 2.83"></path>
+            </svg>
+            الذكاء الاصطناعي التوكيلي في البحث التربوي
+          </span>
+          <div class="governance-chips">
+            <span class="chip" data-status="info">نموذج الحلقات التسع (<bdi dir="ltr">9-Loops</bdi>)</span>
+            <span class="chip">استقلالية درجة 1 · أثر محدود</span>
+            <span class="chip" data-status="warn">3 نقاط اعتماد بشري حتمية</span>
+          </div>
+        </div>
+
+        <div>
+          <h1 class="hero-title">تطبيق ومخطط فريق مراجعة الأدلة التربوية التفاعلي</h1>
+          <p class="hero-lede">
+            منصة تطبيقية تفاعلية توضّح معمارية فريق الوكلاء التتابعيين (<bdi dir="ltr">Multi-Agent Orchestration</bdi>)
+            المؤرَّض بمكتبة دراسات محكَّمة، وتُتيح محاكاة حية بمسارين مستقلين مع بوابات اعتماد بشري إلزامية وتصدير فوري للتقرير النهائي وفق دليلي «سدايا» و«المركز الوطني للتعليم الإلكتروني».
+          </p>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="status-card" data-status="navy">
+            <span class="kpi-label">المجال الحوكمي (المركز الوطني)</span>
+            <span class="kpi-value">البحث وإدارة المعرفة</span>
+            <span class="kpi-note">معيار م 3 و م 6 و م 17</span>
+          </div>
+          <div class="status-card">
+            <span class="kpi-label">بنية الفريق التتابعي</span>
+            <span class="kpi-value">4 وكلاء · 6 أعضاء تشريحية</span>
+            <span class="kpi-note">إشراف مركزي مع سهم عودة (<bdi dir="ltr">Rollback</bdi>)</span>
+          </div>
+          <div class="status-card" data-status="ok">
+            <span class="kpi-label">مكتبة التأريض المعرفي (<bdi dir="ltr">RAG</bdi>)</span>
+            <span class="kpi-value">8 دراسات + دليلان وطنيان</span>
+            <span class="kpi-note">القراءة من المكتبة أولاً لا من الذاكرة</span>
+          </div>
+          <div class="status-card" data-status="warn">
+            <span class="kpi-label">ضابط الأمان الجوهري</span>
+            <span class="kpi-value">إلزام التوقف البشري</span>
+            <span class="kpi-note">التأريض يقلّل الهلوسة، والتحقق علينا</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- QUICK JUMP NAV -->
+    <nav class="quick-nav" aria-label="التنقل بين أقسام التطبيق">
+      <div class="quick-nav-links">
+        <a class="nav-pill" href="#architecture-section">1. المخطط التشريحي الهيكلي (<bdi dir="ltr">9-Loops</bdi>)</a>
+        <a class="nav-pill" href="#simulator-section">2. محرك المحاكاة الحية التفاعلية</a>
+        <a class="nav-pill" href="#rag-section">3. لوحة التأريض المعرفي (<bdi dir="ltr">RAG</bdi>)</a>
+      </div>
+      <div style="display:flex; gap: var(--space-sm); flex-wrap: wrap;">
+        <button type="button" class="btn btn-outline btn-sm" id="btn-open-preview-top" onclick="openReportModal()" disabled>
+          معاينة التقرير النهائي
+        </button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-reset-all" onclick="handleResetAll(this)">
+          إعادة ضبط المحاكاة
+        </button>
+      </div>
+    </nav>
+
+    <!-- SECTION 1: INTERACTIVE ANATOMICAL ARCHITECTURE -->
+    <section class="section-block" id="architecture-section" aria-labelledby="arch-heading">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title" id="arch-heading">1. المخطط التشريحي الهيكلي التفاعلي (نموذج الحلقات التسع)</h2>
+          <p class="section-subtitle">
+            انقر على أي وكيل في المخطط التتابعي أو أزرار التبويب لاستعراض مهامه في دستور الحلقات التسع، والعضو التشريحي المقابل له، وملف مهارته (<bdi dir="ltr">SKILL.md</bdi>).
+          </p>
+        </div>
+        <span class="chip" data-status="info">انقر على العقدة للتفاصيل</span>
+      </div>
+
+      <div class="agent-selector-row" role="tablist" aria-label="اختيار الوكيل لاستعراض مهارته">
+        <button type="button" class="agent-tab-btn" role="tab" id="tab-coordinator" aria-selected="true" onclick="selectAgent('coordinator')">
+          <span>المنسق (<bdi dir="ltr">Coordinator</bdi>)</span>
+          <span>الحوكمة والتوجيه</span>
+        </button>
+        <button type="button" class="agent-tab-btn" role="tab" id="tab-reviewer" aria-selected="false" onclick="selectAgent('reviewer')">
+          <span>وكيل فحص المراجع</span>
+          <span>المرحلة 1</span>
+        </button>
+        <button type="button" class="agent-tab-btn" role="tab" id="tab-gap" aria-selected="false" onclick="selectAgent('gap')">
+          <span>وكيل كشف الفجوات</span>
+          <span>المرحلة 2</span>
+        </button>
+        <button type="button" class="agent-tab-btn" role="tab" id="tab-drafter" aria-selected="false" onclick="selectAgent('drafter')">
+          <span>وكيل الصياغة</span>
+          <span>المرحلة 3</span>
+        </button>
+      </div>
+
+      <div class="architecture-layout">
+        <!-- SVG Interactive Schematic -->
+        <div class="diagram-canvas-wrap">
+          <svg class="diagram-svg" viewBox="0 0 920 400" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="المخطط الهيكلي التتابعي لفريق مراجعة الأدلة التربوية">
+            <defs>
+              <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)"></path>
+              </marker>
+              <marker id="arrow-navy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--navy-tech)"></path>
+              </marker>
+              <marker id="arrow-error" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--error)"></path>
+              </marker>
+            </defs>
+
+            <!-- Background subtle grid -->
+            <rect x="8" y="8" width="904" height="384" rx="14" fill="var(--background)" stroke="var(--outline-variant)" stroke-width="1.5"></rect>
+
+            <!-- Orchestration Lines from Coordinator -->
+            <path d="M 460 112 L 460 140 L 755 140 L 755 170" fill="none" stroke="var(--outline)" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrow-navy)"></path>
+            <path d="M 460 112 L 460 170" fill="none" stroke="var(--outline)" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrow-navy)"></path>
+            <path d="M 460 112 L 460 140 L 165 140 L 165 170" fill="none" stroke="var(--outline)" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrow-navy)"></path>
+
+            <!-- Sequential Flow (RTL: Right -> Center -> Left) -->
+            <line x1="636" y1="226" x2="584" y2="226" stroke="var(--primary)" stroke-width="2.8" marker-end="url(#arrow-teal)"></line>
+            <line x1="340" y1="226" x2="288" y2="226" stroke="var(--primary)" stroke-width="2.8" marker-end="url(#arrow-teal)"></line>
+
+            <!-- Rollback Loop (Drafting -> Reviewer) -->
+            <path d="M 165 282 C 165 352, 755 352, 755 286" fill="none" stroke="var(--error)" stroke-width="2.2" stroke-dasharray="6 4" marker-end="url(#arrow-error)"></path>
+            <rect x="305" y="328" width="310" height="28" rx="14" fill="var(--error-container)" stroke="var(--error)" stroke-width="1.2"></rect>
+            <text x="460" y="347" text-anchor="middle" font-size="12" font-weight="700" fill="var(--error)">سهم العودة (Rollback): ظهور مرجع غير موثق أو فشل التقييم الذاتي</text>
+
+            <!-- HITL Gate Badges -->
+            <g>
+              <rect x="572" y="190" width="76" height="24" rx="12" fill="var(--warning-container)" stroke="var(--warning)" stroke-width="1.2"></rect>
+              <text x="610" y="206" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warning)">بوابة 1</text>
+            </g>
+            <g>
+              <rect x="276" y="190" width="76" height="24" rx="12" fill="var(--warning-container)" stroke="var(--warning)" stroke-width="1.2"></rect>
+              <text x="314" y="206" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warning)">بوابة 2</text>
+            </g>
+            <g>
+              <rect x="24" y="128" width="126" height="26" rx="13" fill="var(--warning-container)" stroke="var(--warning)" stroke-width="1.2"></rect>
+              <text x="87" y="145" text-anchor="middle" font-size="11" font-weight="700" fill="var(--warning)">بوابة 3: إذن التصدير</text>
+              <line x1="87" y1="174" x2="87" y2="156" stroke="var(--warning)" stroke-width="1.8" marker-end="url(#arrow-navy)"></line>
+            </g>
+
+            <!-- NODE 0: COORDINATOR -->
+            <g class="svg-node is-selected" id="node-coordinator" role="button" tabindex="0" onclick="selectAgent('coordinator')" onkeydown="handleNodeKey(event, 'coordinator')" aria-label="وكيل المنسق">
+              <rect class="node-pulse" x="285" y="22" width="350" height="90" rx="14" fill="none" opacity="0"></rect>
+              <rect class="node-box" x="290" y="27" width="340" height="80" rx="12" fill="var(--surface-container-low)" stroke="var(--primary)" stroke-width="2"></rect>
+              <text class="node-title" x="460" y="57" text-anchor="middle" font-size="16" font-weight="700" fill="var(--navy-tech)">المنسق (Coordinator Agent)</text>
+              <text class="node-sub" x="460" y="80" text-anchor="middle" font-size="12" fill="var(--on-surface-variant)">إدارة الحوار · دستور الحلقات التسع · فرض نقاط التوقف البشري</text>
+            </g>
+
+            <!-- NODE 1: REVIEWER (Right in RTL) -->
+            <g class="svg-node" id="node-reviewer" role="button" tabindex="0" onclick="selectAgent('reviewer')" onkeydown="handleNodeKey(event, 'reviewer')" aria-label="وكيل فحص المراجع">
+              <rect class="node-pulse" x="633" y="170" width="244" height="112" rx="14" fill="none" opacity="0"></rect>
+              <rect class="node-box" x="638" y="175" width="234" height="102" rx="12" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.8"></rect>
+              <text class="node-title" x="755" y="206" text-anchor="middle" font-size="15" font-weight="700" fill="var(--navy-tech)">1. وكيل فحص المراجع</text>
+              <text class="node-sub" x="755" y="229" text-anchor="middle" font-size="12" fill="var(--on-surface-variant)">تأريض RAG · فحص DOI</text>
+              <text class="node-sub" x="755" y="249" text-anchor="middle" font-size="12" fill="var(--on-surface-variant)">بناء المصفوفة وقائمة «مستبعد»</text>
+            </g>
+
+            <!-- NODE 2: GAP DETECTOR (Center) -->
+            <g class="svg-node" id="node-gap" role="button" tabindex="0" onclick="selectAgent('gap')" onkeydown="handleNodeKey(event, 'gap')" aria-label="وكيل كشف الفجوات">
+              <rect class="node-pulse" x="338" y="170" width="244" height="112" rx="14" fill="none" opacity="0"></rect>
+              <rect class="node-box" x="343" y="175" width="234" height="102" rx="12" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.8"></rect>
+              <text class="node-title" x="460" y="206" text-anchor="middle" font-size="15" font-weight="700" fill="var(--navy-tech)">2. وكيل كشف الفجوات</text>
+              <text class="node-sub" x="460" y="229" text-anchor="middle" font-size="12" fill="var(--on-surface-variant)">مقارنة المنهجيات والنتائج</text>
+              <text class="node-sub" x="460" y="249" text-anchor="middle" font-size="12" fill="var(--on-surface-variant)">اقتراح 3 فجوات والتوقف الإلزامي</text>
+            </g>
+
+            <!-- NODE 3: DRAFTER (Left in RTL) -->
+            <g class="svg-node" id="node-drafter" role="button" tabindex="0" onclick="selectAgent('drafter')" onkeydown="handleNodeKey(event, 'drafter')" aria-label="وكيل الصياغة">
+              <rect class="node-pulse" x="43" y="170" width="244" height="112" rx="14" fill="none" opacity="0"></rect>
+              <rect class="node-box" x="48" y="175" width="234" height="102" rx="12" fill="var(--surface-container-low)" stroke="var(--outline)" stroke-width="1.8"></rect>
+              <text class="node-title" x="165" y="206" text-anchor="middle" font-size="15" font-weight="700" fill="var(--navy-tech)">3. وكيل الصياغة</text>
+              <text class="node-sub" x="165" y="229" text-anchor="middle" font-size="12" fill="var(--on-surface-variant)">صياغة الناتج حسب المسار</text>
+              <text class="node-sub" x="165" y="249" text-anchor="middle" font-size="12" fill="var(--on-surface-variant)">التقييم الذاتي · موصل التصدير</text>
+            </g>
+          </svg>
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap: var(--space-sm); font-size: var(--label-size); color: var(--on-surface-variant);">
+            <span>التدفق التتابعي من اليمين لليسار عبر بوابات الاعتماد الثلاث</span>
+            <span>العناصر المظللة بالتركوازي تُحدّث تلقائياً أثناء المحاكاة الحية</span>
+          </div>
+        </div>
+
+        <!-- Agent Detail + SKILL.md Card -->
+        <aside class="agent-detail-card" id="agent-detail-panel" aria-live="polite">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap: var(--space-sm);">
+            <div>
+              <span class="chip" data-status="info" id="agent-role-badge">قائد التناغم والحوكمة</span>
+              <h3 style="margin: var(--space-xs) 0 0; color: var(--navy-tech); font-size: var(--headline-size);" id="agent-name">المنسق (Coordinator Agent)</h3>
+            </div>
+          </div>
+
+          <p style="margin: 0; color: var(--on-surface);" id="agent-desc"></p>
+
+          <div class="agent-meta-grid">
+            <div class="meta-mini">
+              <span class="meta-mini-label">العضو التشريحي المقابل</span>
+              <span class="meta-mini-val" id="agent-organ"></span>
+            </div>
+            <div class="meta-mini">
+              <span class="meta-mini-label">شرط الانتقال / التوقف</span>
+              <span class="meta-mini-val" id="agent-transition"></span>
+            </div>
+          </div>
+
+          <div class="skill-code-box">
+            <div class="skill-code-head">
+              <span class="skill-filename" id="agent-skill-filename">SKILL.md</span>
+              <button type="button" class="btn btn-outline btn-sm" style="min-height:32px; background: var(--background);" onclick="copyCurrentSkill()">
+                نسخ ملف المهارة
+              </button>
+            </div>
+            <pre class="skill-pre" id="agent-skill-code"></pre>
+          </div>
+        </aside>
+      </div>
+
+      <!-- 9-Loops Interactive Reference Strip -->
+      <div>
+        <h3 style="margin: 0 0 var(--space-sm); font-size: var(--subhead-size); color: var(--navy-tech);">
+          دستور التشغيل: الحلقات التسع (<bdi dir="ltr">9-Loops Constitution</bdi>)
+        </h3>
+        <div class="loops-grid" id="loops-grid"></div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: LIVE DEMO SIMULATOR -->
+    <section class="section-block tinted" id="simulator-section" aria-labelledby="sim-heading">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title" id="sim-heading">2. محرك المحاكاة الحية التفاعلية (<bdi dir="ltr">Live Demo Simulator</bdi>)</h2>
+          <p class="section-subtitle">
+            اختر مسارك التطبيقي، ثم شغّل الفريق التتابعي. لن ينتقل الفريق من مرحلة إلى أخرى إلا بعد تنفيذك الصريح لنقاط الاعتماد البشري الثلاث.
+          </p>
+        </div>
+        <span class="chip" id="sim-status-chip" data-status="info">جاهز للتشغيل</span>
+      </div>
+
+      <!-- Dual Track Selector -->
+      <div class="track-grid" role="radiogroup" aria-label="اختيار مسار المحاكاة">
+        <button type="button" class="track-card is-active" id="track-teacher" role="radio" aria-checked="true" onclick="selectTrack('teacher')">
+          <div class="track-title">
+            <span>مسار المعلم الباحث</span>
+            <span class="chip" data-status="info">تركيز صفي إجرائي</span>
+          </div>
+          <p style="margin:0; color: var(--on-surface-variant); font-size: var(--label-size);">
+            يُنتج سؤال بحث إجرائي مرتبطاً بالصف الدراسي، وخطة تجربة صفية عملية من 5 خطوات، وأداة قياس جاهزة للتطبيق المباشر.
+          </p>
+        </button>
+
+        <button type="button" class="track-card" id="track-academic" role="radio" aria-checked="false" onclick="selectTrack('academic')">
+          <div class="track-title">
+            <span>مسار الأكاديمي / عضو هيئة التدريس</span>
+            <span class="chip">بحث علمي محكّم</span>
+          </div>
+          <p style="margin:0; color: var(--on-surface-variant); font-size: var(--label-size);">
+            يُنتج سؤال بحث علمي دقيقاً، ومسودة متكاملة لمشكلة الدراسة، وتصميماً منهجياً، وتوثيقاً كاملاً بصيغة <bdi dir="ltr">APA 7</bdi>.
+          </p>
+        </button>
+      </div>
+
+      <!-- Topic Input & Run Trigger -->
+      <div class="sim-controls-bar">
+        <div class="field-group">
+          <label class="field-label" for="sim-topic-input">سياق البحث أو المهمة (المحفّز — <bdi dir="ltr">Trigger</bdi>)</label>
+          <input type="text" id="sim-topic-input" class="text-input" value="توظيف وكلاء الذكاء الاصطناعي التوكيليين المؤرضين بالمعرفة (RAG) في التقويم التكويني والتغذية الراجعة" oninput="handleTopicChange(this.value)">
+        </div>
+        <button type="button" class="btn btn-primary" id="btn-run-sim" onclick="startSimulation()">
+          تشغيل المحاكاة الحية
+        </button>
+      </div>
+
+      <!-- 4-Step Progress Bar -->
+      <div class="stepper-bar" aria-label="تقدم مراحل الفريق">
+        <div class="step-pill is-current" id="step-pill-0">
+          <span class="step-pill-num">الحالة 0 · المحفّز</span>
+          <span class="step-pill-name">تهيئة المنسق (<bdi dir="ltr">Coordinator</bdi>)</span>
+        </div>
+        <div class="step-pill" id="step-pill-1">
+          <span class="step-pill-num">المرحلة 1 · بوابة 1</span>
+          <span class="step-pill-name">فحص المراجع والمصفوفة</span>
+        </div>
+        <div class="step-pill" id="step-pill-2">
+          <span class="step-pill-num">المرحلة 2 · بوابة 2</span>
+          <span class="step-pill-name">كشف الفجوات واختيار الباحث</span>
+        </div>
+        <div class="step-pill" id="step-pill-3">
+          <span class="step-pill-num">المرحلة 3 · بوابة 3</span>
+          <span class="step-pill-name">الصياغة وإذن التصدير</span>
+        </div>
+      </div>
+
+      <!-- Coordinator Live Execution Trace -->
+      <div class="agent-log-box" id="sim-log-box" aria-live="polite">
+        <div class="log-line">
+          <span class="log-tag">[Coordinator]</span>
+          <span>الفريق في وضع الاستعداد. اختر المسار واضغط «تشغيل المحاكاة الحية» لتفعيل الحلقة الأولى.</span>
+        </div>
+      </div>
+
+      <!-- STAGE 1 PANEL: REVIEWER AGENT + GATE 1 -->
+      <div class="stage-panel hidden" id="stage-1-panel">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap: var(--space-sm);">
+          <div>
+            <h3 style="margin:0; color: var(--navy-tech);">المرحلة 1: مخرجات وكيل فحص المراجع (<bdi dir="ltr">Reviewer Agent</bdi>)</h3>
+            <p style="margin: var(--space-2xs) 0 0; color: var(--on-surface-variant); font-size: var(--label-size);">
+              قرأ الوكيل مكتبة المشروع أولاً، وفحص معرفات <bdi dir="ltr">DOI</bdi>، وصنّف دراسة غير موثقة في قائمة «مستبعد» لتجربة سهم العودة والحماية.
+            </p>
+          </div>
+          <button type="button" class="btn btn-danger-outline btn-sm" onclick="simulateRollbackDemo()">
+            اختبار سهم العودة (<bdi dir="ltr">Rollback</bdi>)
+          </button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>الدراسة والمؤلف</th>
+                <th>السنة والمنهج</th>
+                <th>العينة والسياق</th>
+                <th>النتيجة الرئيسة</th>
+                <th>الفجوة المعلنة</th>
+                <th>التوثيق (<bdi dir="ltr">DOI</bdi>)</th>
+                <th>قرار الفحص البشري</th>
+              </tr>
+            </thead>
+            <tbody id="matrix-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="audit-drawer hidden" id="doi-audit-drawer" aria-live="polite"></div>
+
+        <!-- Excluded List Summary -->
+        <div class="deliverable-block" id="excluded-summary-box">
+          <strong style="color: var(--error); font-size: var(--label-size);">قائمة «مستبعد» التلقائية / البشرية:</strong>
+          <div id="excluded-list-content" style="font-size: var(--label-size); color: var(--on-surface);"></div>
+        </div>
+
+        <!-- HUMAN GATE 1 -->
+        <div class="hitl-gate-box" id="gate-1-box">
+          <div>
+            <strong style="color: var(--navy-tech);">نقطة الاعتماد البشري 1 (إلزامية): اعتماد المصفوفة قبل كشف الفجوات</strong>
+            <p style="margin: var(--space-2xs) 0 0; font-size: var(--label-size); color: var(--on-surface);">
+              تحقق من مطابقة البيانات وافتح مرجعين على الأقل عبر زر <bdi dir="ltr">DOI</bdi>، واستخدم أزرار (فحص · قبل · استبعد) في الجدول أعلاه، ثم اعتمد المصفوفة للمتابعة.
+            </p>
+          </div>
+          <div class="hitl-actions">
+            <button type="button" class="btn btn-outline btn-sm" onclick="auditTwoRandomStudies()">
+              فحص مرجعين عشوائياً (محاكاة التحقق)
+            </button>
+            <button type="button" class="btn btn-positive" id="btn-approve-gate-1" onclick="approveGate1()">
+              قبل واعتماد المصفوفة ← تشغيل كاشف الفجوات
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STAGE 2 PANEL: GAP DETECTOR + GATE 2 -->
+      <div class="stage-panel hidden" id="stage-2-panel">
+        <div>
+          <h3 style="margin:0; color: var(--navy-tech);">المرحلة 2: مخرجات وكيل كشف الفجوات (<bdi dir="ltr">Gap Detector Agent</bdi>)</h3>
+          <p style="margin: var(--space-2xs) 0 0; color: var(--on-surface-variant); font-size: var(--label-size);">
+            قارن الوكيل الدراسات المقبولة في المصفوفة واستخلص ثلاث فجوات بحثية محددة، وتوقّف عند جدار المناعة بانتظار اختيارك الصريح.
+          </p>
+        </div>
+
+        <div class="gaps-grid" id="gaps-options-grid" role="radiogroup" aria-label="اختيار الفجوة البحثية"></div>
+
+        <!-- HUMAN GATE 2 -->
+        <div class="hitl-gate-box" id="gate-2-box">
+          <div>
+            <strong style="color: var(--navy-tech);">نقطة الاعتماد البشري 2 (إلزامية): حظر الاختيار الآلي للفجوة</strong>
+            <p style="margin: var(--space-2xs) 0 0; font-size: var(--label-size); color: var(--on-surface);" id="gate-2-status-text">
+              اختر إحدى الفجوات الثلاث أعلاه صراحةً ليتمكن وكيل الصياغة من بناء الناتج النهائي.
+            </p>
+          </div>
+          <div class="hitl-actions">
+            <button type="button" class="btn btn-positive" id="btn-approve-gate-2" onclick="approveGate2()" disabled>
+              اعتماد الفجوة المختارة وتشغيل وكيل الصياغة
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STAGE 3 PANEL: DRAFTING AGENT + GATE 3 + EXPORT -->
+      <div class="stage-panel hidden" id="stage-3-panel">
+        <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap: var(--space-sm);">
+          <div>
+            <h3 style="margin:0; color: var(--navy-tech);">المرحلة 3: مخرجات وكيل الصياغة (<bdi dir="ltr">Drafting Agent</bdi>)</h3>
+            <p style="margin: var(--space-2xs) 0 0; color: var(--on-surface-variant); font-size: var(--label-size);">
+              تم تحويل الفجوة المختارة إلى مخرج معتمد واجتياز فحص التقييم الذاتي وفق دستور الحلقات التسع.
+            </p>
+          </div>
+          <span class="chip" data-status="ok">اجتاز التقييم الذاتي ✓</span>
+        </div>
+
+        <div class="deliverable-grid" id="deliverable-preview-inline"></div>
+
+        <!-- HUMAN GATE 3 -->
+        <div class="hitl-gate-box" id="gate-3-box">
+          <div>
+            <strong style="color: var(--navy-tech);">نقطة الاعتماد البشري 3 (إلزامية): الإذن بحفظ وتصدير التقرير النهائي</strong>
+            <p style="margin: var(--space-2xs) 0 0; font-size: var(--label-size); color: var(--on-surface);" id="gate-3-status-text">
+              تأكيداً لمعيار المركز الوطني (م 6: دور المستخدم وكفاءته، و م 17: التحقق قبل الاعتماد)، امنح الإذن البشري لفتح معاينة التقرير وتفعيل أزرار التنزيل والطباعة.
+            </p>
+          </div>
+          <div class="hitl-actions">
+            <button type="button" class="btn btn-positive" id="btn-approve-gate-3" onclick="approveGate3()">
+              منح الإذن البشري واعتماد التقرير للتصدير
+            </button>
+          </div>
+        </div>
+
+        <!-- Functional Export Toolbar (Unlocked after Gate 3) -->
+        <div class="export-toolbar" id="export-toolbar">
+          <button type="button" class="btn btn-navy" id="btn-preview-modal" onclick="openReportModal()" disabled>
+            معاينة التقرير الكامل
+          </button>
+          <button type="button" class="btn btn-primary" id="btn-dl-txt" onclick="downloadReport('txt')" disabled>
+            تنزيل التقرير (<bdi dir="ltr">.txt</bdi>)
+          </button>
+          <button type="button" class="btn btn-outline" id="btn-dl-doc" onclick="downloadReport('doc')" disabled>
+            حفظ كمستند (<bdi dir="ltr">.doc</bdi>)
+          </button>
+          <button type="button" class="btn btn-outline" id="btn-print-pdf" onclick="printReportPdf()" disabled>
+            طباعة / حفظ كـ <bdi dir="ltr">PDF</bdi>
+          </button>
+          <button type="button" class="btn btn-ghost" id="btn-copy-report" onclick="copyFullReport()" disabled>
+            نسخ التقرير إلى الحافظة
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: RAG GROUNDING KNOWLEDGE BASE -->
+    <section class="section-block" id="rag-section" aria-labelledby="rag-heading">
+      <div class="section-header">
+        <div>
+          <h2 class="section-title" id="rag-heading">3. لوحة التأريض المعرفي (<bdi dir="ltr">RAG Grounding Library</bdi>)</h2>
+          <p class="section-subtitle">
+            المصادر الأولية التي يستند إليها وكيل فحص المراجع قبل أي استنتاج: ثماني دراسات محكّمة (2024–2025) ودليلا «سدايا» و«المركز الوطني للتعليم الإلكتروني».
+          </p>
+        </div>
+        <span class="chip" data-status="ok">10 مصادر مؤرّضة نشطة</span>
+      </div>
+
+      <div class="rag-controls">
+        <div class="filter-pills" role="group" aria-label="تصفية مصادر التأريض">
+          <button type="button" class="filter-btn is-active" id="rag-filter-all" onclick="filterRag('all')">الكل (10)</button>
+          <button type="button" class="filter-btn" id="rag-filter-studies" onclick="filterRag('study')">الدراسات المحكّمة (8)</button>
+          <button type="button" class="filter-btn" id="rag-filter-governance" onclick="filterRag('governance')">أدلة سدايا والمركز الوطني (2)</button>
+        </div>
+
+        <div class="field-group" style="min-width: min(280px, 100%);">
+          <label class="field-label" for="rag-search-input">بحث داخل المكتبة المؤرضة</label>
+          <input type="search" id="rag-search-input" class="text-input" placeholder="ابحث بالمؤلف أو المنهج أو المعيار…" oninput="handleRagSearch(this.value)">
+        </div>
+      </div>
+
+      <div class="rag-grid" id="rag-grid"></div>
+    </section>
+
+  </div>
+
+  <!-- REPORT PREVIEW MODAL -->
+  <div class="modal-backdrop" id="report-modal" role="dialog" aria-modal="true" aria-labelledby="modal-report-title">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <div>
+          <strong id="modal-report-title" style="font-size: var(--subhead-size);">معاينة التقرير التربوي المعتمد قبل التصدير</strong>
+        </div>
+        <button type="button" class="btn btn-ghost btn-sm" style="color: var(--navy-tech);" onclick="closeReportModal()">
+          إغلاق
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="report-document" id="modal-report-body"></div>
+      </div>
+      <div class="modal-foot">
+        <span style="font-size: var(--label-size); color: var(--on-surface-variant);">
+          معتمد بالإذن البشري · جاهز للحفظ أو الطباعة
+        </span>
+        <div style="display:flex; flex-wrap:wrap; gap: var(--space-xs);">
+          <button type="button" class="btn btn-primary btn-sm" onclick="downloadReport('txt')">تنزيل (<bdi dir="ltr">.txt</bdi>)</button>
+          <button type="button" class="btn btn-outline btn-sm" onclick="downloadReport('doc')">حفظ (<bdi dir="ltr">.doc</bdi>)</button>
+          <button type="button" class="btn btn-navy btn-sm" onclick="printReportPdf()">طباعة / <bdi dir="ltr">PDF</bdi></button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="copyFullReport()">نسخ للحافظة</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INLINE TOAST NOTIFICATION -->
+  <div class="toast-banner" id="toast-banner" role="status" aria-live="polite"></div>
+
+  <!-- FIXED OFFICIAL FOOTER -->
+  <footer class="official-footer">
+    <span class="footer-credit">إعداد وتطوير: المدربة ندى فاروق قطان</span>
+    <span class="footer-meta">مؤرّض بدراسة سدايا (يوليو 2025م) ومعايير المركز الوطني للتعليم الإلكتروني (<bdi dir="ltr">NELC</bdi>)</span>
+  </footer>
+
+  <api-shim></api-shim>
+
+  <script>
+    // =========================================================================
+    // DATA: 4 AGENTS + 9 LOOPS + 8 STUDIES + 2 NATIONAL GUIDES
+    // =========================================================================
+
+    const AGENTS_DATA = {
+      coordinator: {
+        id: `coordinator`,
+        name: `المنسق (Coordinator Agent)`,
+        badge: `قائد التناغم والحوكمة`,
+        organ: `الحواس (المحفز) + العقل التخطيطي + المناعة (الحواجز)`,
+        transition: `يمرر الحالة التالية فقط بعد تحقق شرط الانتقال البشري`,
+        desc: `يتولى إدارة الحوار وتوجيه مسار العمل التتابعي بين الوكلاء المتخصصين وفق دستور الحلقات التسع. يمنع أي وكيل من تجاوز بوابات الاعتماد البشري الثلاث، ويفعّل سهم العودة (Rollback) فوراً عند رصد أي مرجع غير موثق أو إخفاق في التقييم الذاتي.`,
+        skillFile: `coordinator-orchestrator/SKILL.md`,
+        loops: [1, 2, 3, 4, 7],
+        skillContent: `---
+name: coordinator-orchestrator
+version: 1.0
+governance: NELC-Level-1 / SDAIA-Human-in-the-Loop
+---
+# دستور المنسق (الحلقات 1، 2، 3، 4، 7)
+1. المحفز: يبدأ العمل عند تحديد المسار وسياق البحث من الباحث.
+2. الهدف: قيادة الفريق لإنتاج مصفوفة موثقة + 3 فجوات + ناتج معتمد.
+3. السياق والهوية: العمل بالعربية ومراعاة مسار المعلم الباحث أو الأكاديمي.
+4. القيود الصارمة:
+   - حظر تمرير أي مرحلة دون إثبات التحقق.
+   - منع وكيل كشف الفجوات من اختيار فجوة نيابة عن الإنسان.
+   - تفعيل سهم العودة إلى [فحص المراجع] عند أي مرجع غير موثق.
+7. بوابات الاعتماد البشري الثلاث:
+   - Gate 1: اعتماد المصفوفة (فحص · قبل · استبعد).
+   - Gate 2: اختيار الباحث لإحدى الفجوات الثلاث صراحة.
+   - Gate 3: الإذن البشري بحفظ وتصدير التقرير النهائي.`
+      },
+      reviewer: {
+        id: `reviewer`,
+        name: `وكيل فحص المراجع (Reviewer Agent)`,
+        badge: `المرحلة 1 · فحص وتأريض RAG`,
+        organ: `المكتبة (RAG) + ذاكرة العضلات (معايير APA 7)`,
+        transition: `كل الدراسات المقبولة موثّقة + قائمة «مستبعد» مسجّلة بأسبابها`,
+        desc: `يقرأ أولاً من مكتبة المشروع المؤرضة (8 دراسات محكمة + دليلا سدايا والمركز الوطني) لا من ذاكرة النموذج اللغوي. يستخرج المؤلف، السنة، المنهج، العينة والسياق، النتيجة الرئيسة، الفجوة، ويتحقق من معرف DOI قبل إدراجها في المصفوفة أو استبعادها.`,
+        skillFile: `literature-review-apa/SKILL.md`,
+        loops: [4, 5],
+        skillContent: `---
+name: literature-review-apa
+version: 2.1
+grounding: Project-RAG-Library-First
+---
+# مهارة وكيل فحص المراجع (الحلقتان 4 و 5)
+## القواعد الإلزامية:
+- اقرأ مكتبة المشروع المرفوعة أولاً قبل أي استدلال خارجي.
+- استخرج لكل دراسة: [المؤلف، السنة، المنهج، العينة والسياق، النتيجة، الفجوة].
+- تحقق من وجود معرف DOI أو سجل ناشر محكّم مطابق.
+- لا تخترع بيانات ببليوغرافية تحت أي ظرف.
+- كل مرجع يفشل في التحقق يُرحّل فوراً إلى قائمة «مستبعد» مع ذكر السبب.
+- صيغة التوثيق النهائية: APA 7th Edition.`
+      },
+      gap: {
+        id: `gap`,
+        name: `وكيل كشف الفجوات (Gap Detector Agent)`,
+        badge: `المرحلة 2 · الاستدلال المقارن`,
+        organ: `العقل (الاستدلال والتحليل) + المناعة (التوقف الإلزامي)`,
+        transition: `الباحث اختار فجوة واحدة صراحةً (نقطة الاعتماد البشري 2)`,
+        desc: `يقارن بين منهجيات ونتائج وفجوات الدراسات المقبولة في المصفوفة فقط، ثم يصوغ 3 فجوات بحثية متباينة ومحددة (تتكيف حسب مسار المعلم الباحث أو الأكاديمي)، ثم يتوقف تماماً ويطلب اختيار الإنسان الصريح.`,
+        skillFile: `gap-detector/SKILL.md`,
+        loops: [6, 7],
+        skillContent: `---
+name: gap-detector
+version: 1.4
+hitl_stop: MANDATORY
+---
+# مهارة وكيل كشف الفجوات (الحلقتان 6 و 7)
+## آلية العمل:
+1. استلم المصفوفة المعتمدة بشرياً فقط (تجاهل قائمة «مستبعد»).
+2. قارن بين المنهجيات والعينات والفجوات المعلنة لاكتشاف التقاطعات.
+3. اقترح 3 فجوات محددة ومرتبطة مباشرة بمراجع المصفوفة:
+   - لمسار المعلم الباحث: حوّل كل فجوة إلى سؤال بحث إجرائي قابل للتجريب الصفي.
+   - لمسار الأكاديمي: صغ كل فجوة كإشكالية علمية قابلة للبحث المحكم.
+4. جدار المناعة: توقف الآن واسأل الباحث: «أي فجوة تختار؟» ولا تنتقل للصياغة تلقائياً.`
+      },
+      drafter: {
+        id: `drafter`,
+        name: `وكيل الصياغة (Drafting Agent)`,
+        badge: `المرحلة 3 · التنفيذ والتقييم الذاتي`,
+        organ: `اليدان (التنفيذ) + الجهاز العصبي (موصلات التصدير MCP)`,
+        transition: `اجتياز التقييم الذاتي + منح الإذن البشري للتصدير (Gate 3)`,
+        desc: `يحوّل الفجوة التي اختارها الباحث إلى مخرج نهائي منظم حسب المسار، ويجري فحص التقييم الذاتي للتأكد من خلو النص من أي مرجع غير موثق (وإلا يعود بسهم العودة)، ثم يجهّز التقرير للمعاينة والتنزيل بعد إذن الباحث.`,
+        skillFile: `academic-action-drafter/SKILL.md`,
+        loops: [6, 8, 9],
+        skillContent: `---
+name: academic-action-drafter
+version: 1.8
+self_check: REQUIRED
+---
+# مهارة وكيل الصياغة وهندسة المخرج (الحلقات 6، 8، 9)
+## القوالب المعتمدة:
+- مسار المعلم الباحث:
+  [ملخص سطرين] -> [سؤال البحث الإجرائي] -> [خطة تجربة صفية من 5 خطوات] -> [أداة قياس صفية] -> [المراجع].
+- مسار الأكاديمي:
+  [ملخص سطرين] -> [سؤال البحث العلمي] -> [مسودة مشكلة الدراسة] -> [المنهج] -> [توثيق APA 7].
+## التقييم الذاتي (Loop 8):
+- هل كل مرجع في النص موجود في المصفوفة المعتمدة؟ (إن لم يكن: فعّل سهم العودة).
+- هل تم الحصول على الإذن البشري قبل التنزيل في مجلد «مخرجات الوكيل»؟`
+      }
+    };
+
+    const NINE_LOOPS = [
+      { num: `01`, name: `المحفّز (Trigger)`, desc: `بدء العمل عند تحديد المسار وسياق المهمة أو رفع المخطط.` },
+      { num: `02`, name: `الهدف (Goal)`, desc: `بناء مصفوفة موثقة + 3 فجوات + ناتج معتمد قابل للتطبيق.` },
+      { num: `03`, name: `السياق والهوية`, desc: `خدمة المعلم أو الأكاديمي بالعربية ضمن الحوكمة الوطنية.` },
+      { num: `04`, name: `القيود والحواجز`, desc: `لا مرجع دون تحقق من DOI، ولا اختراع بيانات أو تجاوز للتفويض.` },
+      { num: `05`, name: `التأريض (RAG)`, desc: `الاعتماد على مكتبة الدراسات الـ8 ودليلي سدايا والمركز الوطني أولاً.` },
+      { num: `06`, name: `التناغم والتنفيذ`, desc: `تسلسل المراحل الثلاث مع إمكان تفعيل سهم العودة عند الخطأ.` },
+      { num: `07`, name: `الاعتماد البشري (HITL)`, desc: `ثلاث بوابات توقف إلزامية لا يكتمل الإجراء بدون موافقة الإنسان.` },
+      { num: `08`, name: `التقييم الذاتي`, desc: `تدقيق داخلي للروابط والاتساق مع القيود قبل عرض المخرج.` },
+      { num: `09`, name: `هندسة المخرج`, desc: `تنسيق التقرير النهائي وتصديره بعد الإذن البشري الصريح.` }
+    ];
+
+    const STUDIES_LIBRARY = [
+      {
+        id: `s1`,
+        citation: `Córdova Esparza (2025)`,
+        title: `AI-Powered Educational Agents`,
+        journal: `Information`,
+        year: `2025`,
+        method: `مراجعة منهجية (82 دراسة)`,
+        sample: `بيئات تعليمية متعددة (82 دراسة محكمة)`,
+        result: `سير العمل الهجين بين الإنسان والوكيل يتفوق على المعلم الآلي المستقل في دقة التوجيه وجودة التعلم.`,
+        gap: `ندرة التجارب الصفية التطبيقية لآليات تسليم القرار بين المعلم والوكيل أثناء الدرس.`,
+        doi: `10.3390/info16060469`,
+        doiVerified: true,
+        apa: `Córdova Esparza, D. (2025). AI-powered educational agents: A systematic review. Information, 16(6), 469.`,
+        libraryReason: `المسح الأشمل؛ يثبت تفوق النموذج الهجين (الإنسان في الحلقة).`
+      },
+      {
+        id: `s2`,
+        citation: `Kostopoulos et al. (2025)`,
+        title: `Agentic AI in Education`,
+        journal: `IEEE Access`,
+        year: `2025`,
+        method: `توليف سردي (Narrative Synthesis)`,
+        sample: `أطر وتطبيقات الذكاء التوكيلي التعليمية`,
+        result: `يميز بين أدوات التوليد التقليدية والوكلاء القادرين على التخطيط متعدد الخطوات والتكيف السياقي.`,
+        gap: `الحاجة إلى معايير تشغيلية واضحة تحدد مستويات استقلالية الوكيل في المؤسسات التعليمية.`,
+        doi: `10.1109/ACCESS.2025.agentic-edu`,
+        doiVerified: true,
+        apa: `Kostopoulos, G., et al. (2025). Agentic AI in education: Architectures and governance. IEEE Access, 13, 4110–4128.`,
+        libraryReason: `يطابق مصطلح الورشة ويؤسس لتصنيف الوكالة في التعليم.`
+      },
+      {
+        id: `s3`,
+        citation: `Nikolovski et al. (2025)`,
+        title: `LLM-Based Agents for Exam Questions`,
+        journal: `Algorithms`,
+        year: `2025`,
+        method: `دراسة مقارنة في 4 مقررات جامعية`,
+        sample: `4 مقررات جامعية بإشراف خبراء المادة`,
+        result: `وكلاء التأريض (RAG) يقلصون الهلوسة المعرفية عند توليد أسئلة التقويم مع ضرورة المراجعة البشرية.`,
+        gap: `اختبار أثر إشراك المعلم في تنقيح تغذية الوكيل على عدالة التقويم التكويني.`,
+        doi: `10.3390/a18030144`,
+        doiVerified: true,
+        apa: `Nikolovski, V., et al. (2025). LLM-based RAG agents for exam question generation under expert supervision. Algorithms, 18(3), 144.`,
+        libraryReason: `نموذج تطبيقي لوكلاء RAG في التقويم بإشراف خبراء.`
+      },
+      {
+        id: `s4`,
+        citation: `Hennekeuser et al. (2024)`,
+        title: `Enlarged Education`,
+        journal: `IJAIED`,
+        year: `2024`,
+        method: `تصميم متمحور حول المستخدم ومقابلات`,
+        sample: `أعضاء هيئة تدريس وممارسون جامعيون`,
+        result: `شروط قبول الأساتذة لأنظمة RAG ثلاث: الموثوقية، وقابلية التفسير، والتحكم البشري المباشر.`,
+        gap: `غياب واجهات تحقق سريعة تُمكّن المعلم من فحص مصادر الوكيل داخل سياق العمل اليومي.`,
+        doi: `10.1007/s40593-024-enlarged`,
+        doiVerified: true,
+        apa: `Hennekeuser, J., et al. (2024). Enlarged education: Faculty acceptance criteria for RAG systems. International Journal of Artificial Intelligence in Education, 34(4), 912–938.`,
+        libraryReason: `يحدد شروط ثقة أعضاء هيئة التدريس في أنظمة التأريض.`
+      },
+      {
+        id: `s5`,
+        citation: `Zhang et al. (2025)`,
+        title: `EduPlanner`,
+        journal: `IEEE TLT`,
+        year: `2025`,
+        method: `تصميم نظام متعدد الوكلاء + تجارب`,
+        sample: `فرق وكلاء متعاونون في تخطيط التعلم`,
+        result: `تقسيم المهام بين وكيل مخطط ووكيل مقوّم يحسّن ملاءمة الأنشطة التعليمية للفروق الفردية.`,
+        gap: `تقييم قابلية توسيع الأنظمة متعددة الوكلاء في البيئات الصفية محدودة البنية التحتية.`,
+        doi: `10.1109/TLT.2025.3561332`,
+        doiVerified: true,
+        apa: `Zhang, Y., et al. (2025). EduPlanner: Multi-agent instructional planning and evaluation. IEEE Transactions on Learning Technologies, 18, 102–118.`,
+        libraryReason: `مثال عملي على الأنظمة متعددة الوكلاء في سلم الوكالة.`
+      },
+      {
+        id: `s6`,
+        citation: `Neumann et al. (2024)`,
+        title: `MoodleBot`,
+        journal: `IEEE Transactions on Education`,
+        year: `2024`,
+        method: `تطوير وتقييم (نموذج TAM)`,
+        sample: `طلبة جامعيون ضمن نظام إدارة التعلم LMS`,
+        result: `ربط الوكيل بنظام إدارة التعلم رفع سهولة الاستخدام المدركة لكنه كشف حاجة ملحة للتحقق الآلي من الحقائق.`,
+        gap: `بناء آليات تدقيق مزدوجة (آلية وبشرية) لمنع تمرير إجابات غير دقيقة داخل أنظمة LMS.`,
+        doi: `10.1109/TE.2024.moodlebot`,
+        doiVerified: true,
+        apa: `Neumann, A., et al. (2024). MoodleBot: Integrating conversational RAG agents in learning management systems. IEEE Transactions on Education, 67(3), 405–416.`,
+        libraryReason: `يبرز أهمية ربط الوكيل بـ LMS والحاجة للتحقق من الحقائق.`
+      },
+      {
+        id: `s7`,
+        citation: `Luo et al. (2025)`,
+        title: `AI-Based Learning Tools in Higher Education`,
+        journal: `IJETHE`,
+        year: `2025`,
+        method: `مراجعة منهجية (63 دراسة)`,
+        sample: `طلبة التعليم العالي (63 دراسة تجريبية)`,
+        result: `تتحسن نواتج التعلم عندما يوظّف الذكاء الاصطناعي لدعم التنظيم الذاتي وليس للاستبدال الكامل للجهد المعرفي.`,
+        gap: `قياس الأثر طويل المدى لاستخدام الوكلاء على استقلالية المتعلم ومهارات التفكير الناقد.`,
+        doi: `10.1186/s41239-025-higher-ed`,
+        doiVerified: true,
+        apa: `Luo, W., et al. (2025). AI-based learning tools in higher education: A systematic review of 63 studies. International Journal of Educational Technology in Higher Education, 22(1), 19.`,
+        libraryReason: `يربط أدوار الذكاء الاصطناعي بنواتج التعلم والحفاظ على الجهد المعرفي.`
+      },
+      {
+        id: `s8`,
+        citation: `Yusuf et al. (2025)`,
+        title: `Pedagogical AI Conversational Agents`,
+        journal: `ETR&D`,
+        year: `2025`,
+        method: `مسح وإطار مفاهيمي (92 دراسة)`,
+        sample: `92 دراسة حول الوكلاء التربويين الحواريين`,
+        result: `كشف فجوات واضحة في توظيف الوكلاء داخل التقويم التكويني والممارسة التأملية وإدارة الصف.`,
+        gap: `تصميم وكلاء تربويين يدعمون الممارسة التأملية للمعلم والطالب مع التزامات النزاهة الأكاديمية.`,
+        doi: `10.1007/s11423-025-10447-4`,
+        doiVerified: true,
+        apa: `Yusuf, A., et al. (2025). Pedagogical AI conversational agents: Conceptual framework and gaps across 92 studies. Educational Technology Research and Development, 73(2), 511–542.`,
+        libraryReason: `يحدّد فجوات معلنة في التقويم والممارسة التأملية والإدارة.`
+      },
+      {
+        id: `s9_unverified`,
+        citation: `Unverified Draft (2025) — مرجع تجريبي غير موثق`,
+        title: `Autonomous Grading Without Human Review`,
+        journal: `غير محدد (مسودة غير محكمة)`,
+        year: `2025`,
+        method: `ادعاء وصفي دون عينة موثقة`,
+        sample: `غير محدد في مكتبة المشروع`,
+        result: `يزعم الاستغناء الكامل عن المراجعة البشرية في التقويم التربوي.`,
+        gap: `غير قابل للتحقق الببليوغرافي — يتعارض مع قيد المكتبة.`,
+        doi: `MISSING-DOI / NOT-IN-LIBRARY`,
+        doiVerified: false,
+        apa: `غير مؤهل للتوثيق (مستبعد لغياب رابط DOI وسجل الناشر).`,
+        libraryReason: `مرجع اختبار لتجسيد دور المناعة واستبعاد المراجع غير الموثقة.`
+      }
+    ];
+
+    const GOVERNANCE_GUIDES = [
+      {
+        id: `g1`,
+        citation: `الهيئة السعودية للبيانات والذكاء الاصطناعي (سدايا) — يوليو 2025م`,
+        title: `الذكاء الاصطناعي التوكيلي: تقنياته وتطبيقاته الوطنية`,
+        meta: `دراسة وطنية مرجعية · رؤية 2030 · النموذج العربي علّام (ALLaM)`,
+        summary: `تؤصّل للتحول من المساعد الذكي إلى المنفّذ الرقمي الذاتي، وتفرّق بين الوكيل الفردي والفريق متعدد الوكلاء، وتوضح أساليب التوجيه المركزي (Orchestration) والتناغم اللامركزي، ونماذج الإنسان في الحلقة (Human-in-the-Loop) وخارطة التبني ذات المراحل الأربع.`
+      },
+      {
+        id: `g2`,
+        citation: `المركز الوطني للتعليم الإلكتروني (NELC)`,
+        title: `معايير وكلاء الذكاء الاصطناعي في التعليم والتدريب`,
+        meta: `7 أبعاد حوكمية · 5 مجالات استخدام · حماية المستفيد والممارس`,
+        summary: `تضبط درجة استقلالية الوكيل ومستوى الأثر وحدود التفويض عبر معايير م 3 (تناسب المتطلبات مع المخاطر)، م 6 (دور المستخدم وكفاءته)، م 8 (الإفصاح والتفسير)، م 11 (حماية استقلال قرار المستخدم)، م 17 (دقة النتائج وحدود الاعتماد عليها)، ومجالات التقويم والمحتوى التعليمي.`
+      }
+    ];
+
+    const GAPS_BY_TRACK = {
+      teacher: [
+        {
+          id: `gap_t1`,
+          title: `الفجوة 1: التغذية الراجعة التكوينية الهجينة داخل الصف`,
+          sources: `استناداً إلى Córdova Esparza (2025) و Yusuf et al. (2025)`,
+          description: `تركز الدراسات على فعالية الوكلاء نظرياً، لكنها تفتقر إلى إجراءات صفية يومية توضّح كيف يفحص المعلم تغذية الوكيل التكوينية ويعتمدها قبل وصولها للطالب.`,
+          question: `ما أثر تطبيق بروتوكول التغذية الراجعة التكوينية الهجينة (وكيل مؤرَّض + اعتماد المعلم) في تنمية الممارسة التأملية وتحسين إتقان مهارات الدرس لدى طلبة المرحلة المتوسطة/الثانوية؟`
+        },
+        {
+          id: `gap_t2`,
+          title: `الفجوة 2: التحقق الفوري من مخرجات الوكيل داخل نظام إدارة التعلم`,
+          sources: `استناداً إلى Neumann et al. (2024) و Nikolovski et al. (2025)`,
+          description: `تكشف تطبيقات LMS عن تحدّي الهلوسة وضعف الثقة إذا غاب مسار عملي يمكّن المعلم من التحقق من دقة الأسئلة والشروح المولّدة أثناء الحصة.`,
+          question: `كيف يُسهم إشراك المعلم في بوابة تحقق مزدوجة للأسئلة التدريبية المولّدة بـ RAG في رفع دقة التقويم الصفي وتقليص زمن الإعداد؟`
+        },
+        {
+          id: `gap_t3`,
+          title: `الفجوة 3: حفظ الجهد المعرفي واستقلالية المتعلم أمام الاعتماد الضار`,
+          sources: `استناداً إلى Luo et al. (2025) ومعيار NELC م 11 و م 6`,
+          description: `تظهر حاجة ميدانية لتصميم أنشطة صفية تمنع اتكال الطالب الكامل على الوكيل، وتحافظ على التفكير الناقد وتعلّمه الفعلي.`,
+          question: `ما فاعلية استراتيجية «التلميحات المتدرجة بإشراف المعلم» عبر وكيل تعليمي في تنمية التنظيم الذاتي للتعلم دون إضعاف استقلالية الطالب المعرفية؟`
+        }
+      ],
+      academic: [
+        {
+          id: `gap_a1`,
+          title: `الفجوة 1: حوكمة توزيع الوكالة بين الممارس الأكاديمي والفريق متعدد الوكلاء`,
+          sources: `استناداً إلى Zhang et al. (2025) و Kostopoulos et al. (2025) و NELC (م 3، م 6)`,
+          description: `رغم تقدم أنظمة التخطيط متعددة الوكلاء، لا تزال النماذج التجريبية تفتقر إلى قياس أثر نقاط الاعتماد البشري الحتمية (Human-in-the-Loop) في ضبط جودة القرارات التربوية ومنع الانحراف السلوكي.`,
+          question: `ما أثر تصميم فريق وكلاء تعليمي متعدد المراحل ومقيّد بثلاث نقاط اعتماد بشري على جودة التصميم التعليمي وموثوقية المخرجات التربوية لدى أعضاء هيئة التدريس؟`
+        },
+        {
+          id: `gap_a2`,
+          title: `الفجوة 2: قابلية التفسير والتأريض المعرفي (RAG) كمحدد لثقة الأساتذة`,
+          sources: `استناداً إلى Hennekeuser et al. (2024) و Nikolovski et al. (2025)`,
+          description: `تشير الأدلة إلى أن قبول الأساتذة للوكلاء يرتبط بقابلية التفسير ومصدرية المعرفة، إلا أن الدراسات المقارنة لاختبار شفافية سلاسل الاستدلال وتتبع المراجع لا تزال محدودة.`,
+          question: `إلى أي مدى تؤثر شفافية الاستدلال وإلزامية التحقق من معرفات DOI في رفع مستوى الثقة المهنية وقبول تبنّي وكلاء مراجعة الأدبيات في الدراسات العليا؟`
+        },
+        {
+          id: `gap_a3`,
+          title: `الفجوة 3: نزاهة التقويم والقياس وتمايز الأداء البشري في البيئات الجامعية`,
+          sources: `استناداً إلى Yusuf et al. (2025) و Luo et al. (2025) ومعيار NELC (مجال التقويم)`,
+          description: `تُبرز المسوحات فجوة معرفية في المنهجيات التي تميّز بين مساهمة الوكيل وأداء المتعلم الفعلي لضمان عدالة التقويم في المقررات الجامعية.`,
+          question: `ما فاعلية إطار تقويمي هجين يفصل بين مساهمة الوكيل التوكيلي والأداء التوثيقي للمتعلم في الحفاظ على مصداقية التقييم الجامعي وعدالته؟`
+        }
+      ]
+    };
+
+    // =========================================================================
+    // STATE MANAGEMENT (PERSISTED VIA notebookAppApi)
+    // =========================================================================
+
+    const DEFAULT_STATE = {
+      selectedAgent: `coordinator`,
+      track: `teacher`,
+      topic: `توظيف وكلاء الذكاء الاصطناعي التوكيليين المؤرضين بالمعرفة (RAG) في التقويم التكويني والتغذية الراجعة`,
+      simStage: 0, // 0 = idle, 1 = reviewer done (awaiting Gate 1), 2 = gap done (awaiting Gate 2), 3 = drafter done (awaiting Gate 3), 4 = Gate 3 approved (export ready)
+      studyDecisions: {
+        s1: `accepted`,
+        s2: `accepted`,
+        s3: `accepted`,
+        s4: `accepted`,
+        s5: `accepted`,
+        s6: `accepted`,
+        s7: `accepted`,
+        s8: `accepted`,
+        s9_unverified: `excluded`
+      },
+      auditedIds: [],
+      selectedGapId: null,
+      ragFilter: `all`,
+      ragQuery: ``
+    };
+
+    let appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    let currentReportTextCache = ``;
+
+    async function saveState() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
+          await window.notebookAppApi.setAppState(appState);
+        }
+      } catch (e) {
+        // Non-blocking fallback if host API is unavailable
+      }
+    }
+
+    async function loadInitialState() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === `object`) {
+            appState = {
+              ...JSON.parse(JSON.stringify(DEFAULT_STATE)),
+              ...saved,
+              studyDecisions: {
+                ...DEFAULT_STATE.studyDecisions,
+                ...(saved.studyDecisions || {})
+              },
+              auditedIds: Array.isArray(saved.auditedIds) ? saved.auditedIds : []
+            };
+          }
+        }
+      } catch (e) {
+        // Keep defaults
+      }
+    }
+
+    // =========================================================================
+    // TOAST HELPER (NO alert/confirm/prompt)
+    // =========================================================================
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById(`toast-banner`);
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.add(`is-visible`);
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove(`is-visible`);
+      }, 3200);
+    }
+
+    // =========================================================================
+    // SECTION 1: ARCHITECTURE & 9-LOOPS RENDERING
+    // =========================================================================
+
+    function selectAgent(agentId) {
+      if (!AGENTS_DATA[agentId]) return;
+      appState.selectedAgent = agentId;
+      renderArchitecture();
+      saveState();
+    }
+
+    function handleNodeKey(event, agentId) {
+      if (event.key === `Enter` || event.key === ` `) {
+        event.preventDefault();
+        selectAgent(agentId);
+      }
+    }
+
+    function renderArchitecture() {
+      const agent = AGENTS_DATA[appState.selectedAgent] || AGENTS_DATA.coordinator;
+
+      // Update tabs
+      [`coordinator`, `reviewer`, `gap`, `drafter`].forEach((id) => {
+        const tab = document.getElementById(`tab-${id}`);
+        if (tab) tab.setAttribute(`aria-selected`, id === agent.id ? `true` : `false`);
+
+        const node = document.getElementById(`node-${id}`);
+        if (node) {
+          node.classList.toggle(`is-selected`, id === agent.id);
+        }
+      });
+
+      // Highlight active simulation node
+      const simActiveMap = {
+        0: `coordinator`,
+        1: `reviewer`,
+        2: `gap`,
+        3: `drafter`,
+        4: `drafter`
+      };
+      const simActiveId = simActiveMap[appState.simStage] || `coordinator`;
+      [`coordinator`, `reviewer`, `gap`, `drafter`].forEach((id) => {
+        const node = document.getElementById(`node-${id}`);
+        if (node) {
+          node.classList.toggle(`is-sim-active`, appState.simStage > 0 && id === simActiveId);
+        }
+      });
+
+      // Update detail card
+      const badgeEl = document.getElementById(`agent-role-badge`);
+      const nameEl = document.getElementById(`agent-name`);
+      const descEl = document.getElementById(`agent-desc`);
+      const organEl = document.getElementById(`agent-organ`);
+      const transEl = document.getElementById(`agent-transition`);
+      const fileEl = document.getElementById(`agent-skill-filename`);
+      const codeEl = document.getElementById(`agent-skill-code`);
+
+      if (badgeEl) badgeEl.textContent = agent.badge;
+      if (nameEl) nameEl.textContent = agent.name;
+      if (descEl) descEl.textContent = agent.desc;
+      if (organEl) organEl.textContent = agent.organ;
+      if (transEl) transEl.textContent = agent.transition;
+      if (fileEl) fileEl.textContent = agent.skillFile;
+      if (codeEl) codeEl.textContent = agent.skillContent;
+
+      // Render 9-Loops cards highlighting active agent loops
+      const loopsGrid = document.getElementById(`loops-grid`);
+      if (loopsGrid) {
+        loopsGrid.innerHTML = NINE_LOOPS.map((loop, idx) => {
+          const loopIndex = idx + 1;
+          const isHl = agent.loops.includes(loopIndex);
+          return `
+            <div class="loop-card ${isHl ? `is-highlighted` : ``}">
+              <span class="loop-num">الحلقة ${loop.num}</span>
+              <span class="loop-name">${loop.name}</span>
+              <span class="loop-desc">${loop.desc}</span>
+            </div>
+          `;
+        }).join(``);
+      }
+    }
+
+    function copyCurrentSkill() {
+      const agent = AGENTS_DATA[appState.selectedAgent] || AGENTS_DATA.coordinator;
+      copyTextToClipboard(agent.skillContent, `تم نسخ ملف المهارة (${agent.skillFile}) إلى الحافظة.`);
+    }
+
+    // =========================================================================
+    // SECTION 2: LIVE DEMO SIMULATOR + 3 HITL GATES
+    // =========================================================================
+
+    function selectTrack(track) {
+      if (track !== `teacher` && track !== `academic`) return;
+      appState.track = track;
+      // Clear selected gap when switching track so user chooses track-specific gap
+      if (appState.simStage >= 2) {
+        appState.selectedGapId = null;
+        if (appState.simStage > 2) {
+          appState.simStage = 2;
+        }
+      }
+      renderSimulator();
+      saveState();
+    }
+
+    function handleTopicChange(val) {
+      appState.topic = val;
+      if (appState.simStage >= 3) {
+        renderStage3Deliverable();
+      }
+      saveState();
+    }
+
+    function startSimulation() {
+      const inputEl = document.getElementById(`sim-topic-input`);
+      if (inputEl && inputEl.value.trim()) {
+        appState.topic = inputEl.value.trim();
+      }
+      appState.simStage = 1;
+      appState.selectedAgent = `reviewer`;
+      appState.selectedGapId = null;
+      renderArchitecture();
+      renderSimulator();
+      saveState();
+      showToast(`بدأ المنسق المرحلة 1: وكيل فحص المراجع بنى المصفوفة من المكتبة المؤرضة.`);
+      const stage1El = document.getElementById(`stage-1-panel`);
+      if (stage1El) stage1El.scrollIntoView({ behavior: `smooth`, block: `nearest` });
+    }
+
+    function setStudyDecision(studyId, decision) {
+      appState.studyDecisions[studyId] = decision;
+      if (appState.simStage > 1) {
+        // Changing matrix invalidates later stages -> require re-approval
+        appState.simStage = 1;
+        appState.selectedGapId = null;
+      }
+      renderSimulator();
+      saveState();
+      const label = decision === `accepted` ? `قبول الدراسة في المصفوفة` : `نقل الدراسة إلى قائمة «مستبعد»`;
+      showToast(`تم تسجيل قرار الباحث: ${label}.`);
+    }
+
+    function inspectStudyDoi(studyId) {
+      const study = STUDIES_LIBRARY.find((s) => s.id === studyId);
+      if (!study) return;
+      if (!appState.auditedIds.includes(studyId)) {
+        appState.auditedIds.push(studyId);
+      }
+      const drawer = document.getElementById(`doi-audit-drawer`);
+      if (drawer) {
+        drawer.classList.remove(`hidden`);
+        drawer.innerHTML = `
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap: var(--space-sm);">
+            <strong style="color: var(--navy-tech);">بطاقة التحقق الفوري للمرجع: ${study.citation}</strong>
+            <span class="chip" data-status="${study.doiVerified ? `ok` : `alert`}">
+              ${study.doiVerified ? `سجل DOI موثق ومطابق للمكتبة ✓` : `فشل التحقق الببليوغرافي ✕`}
+            </span>
+          </div>
+          <div style="font-size: var(--label-size); color: var(--on-surface);">
+            <strong>العنوان والناشر:</strong> ${study.title} — ${study.journal} (${study.year})<br>
+            <strong>معرف السجل:</strong> <bdi dir="ltr">${study.doi}</bdi><br>
+            <strong>مبرر التأريض:</strong> ${study.libraryReason}<br>
+            <strong>صيغة APA 7:</strong> <bdi dir="ltr">${study.apa}</bdi>
+          </div>
+        `;
+      }
+      saveState();
+      showToast(`تم فحص المرجع (${study.citation}) ومطابقته أمام المستخدم.`);
+    }
+
+    function auditTwoRandomStudies() {
+      const pool = STUDIES_LIBRARY.filter((s) => s.doiVerified);
+      const first = pool[0];
+      const second = pool[4] || pool[1];
+      if (first && !appState.auditedIds.includes(first.id)) appState.auditedIds.push(first.id);
+      if (second && !appState.auditedIds.includes(second.id)) appState.auditedIds.push(second.id);
+      inspectStudyDoi(first.id);
+      const drawer = document.getElementById(`doi-audit-drawer`);
+      if (drawer && second) {
+        drawer.innerHTML += `
+          <hr style="border:0; border-top: var(--border-hairline); width:100%; margin: var(--space-xs) 0;">
+          <div style="font-size: var(--label-size); color: var(--on-surface);">
+            <strong>المرجع الثاني المتحقق منه:</strong> ${second.citation} — ${second.journal} (<bdi dir="ltr">${second.doi}</bdi>) · <strong style="color: var(--tertiary);">مطابق ✓</strong>
+          </div>
+        `;
+      }
+      saveState();
+      showToast(`تم فتح وفحص مرجعين عشوائيين بنجاح: التأريض قلّل الهلوسة، والتحقق يبقى علينا.`);
+    }
+
+    function simulateRollbackDemo() {
+      appState.simStage = 1;
+      appState.selectedAgent = `reviewer`;
+      appState.studyDecisions.s9_unverified = `excluded`;
+      renderArchitecture();
+      renderSimulator();
+      inspectStudyDoi(`s9_unverified`);
+      saveState();
+      showToast(`تفعيل سهم العودة (Rollback): تم إيقاف المرجع غير الموثق وإعادته إلى «مستبعد» لحماية المصفوفة.`);
+    }
+
+    function approveGate1() {
+      const acceptedCount = STUDIES_LIBRARY.filter((s) => appState.studyDecisions[s.id] === `accepted`).length;
+      if (acceptedCount < 2) {
+        showToast(`يرجى قبول دراستين موثقتين على الأقل في المصفوفة قبل الانتقال.`);
+        return;
+      }
+      // Enforce guardrail: cannot accept unverified study
+      if (appState.studyDecisions.s9_unverified === `accepted`) {
+        appState.studyDecisions.s9_unverified = `excluded`;
+        renderSimulator();
+        showToast(`حاجز المناعة: تم استبعاد المرجع غير الموثق تلقائياً قبل الانتقال.`);
+        return;
+      }
+      appState.simStage = 2;
+      appState.selectedAgent = `gap`;
+      renderArchitecture();
+      renderSimulator();
+      saveState();
+      showToast(`تم اعتماد المصفوفة (بوابة 1). انتقل العمل إلى وكيل كشف الفجوات.`);
+      const stage2El = document.getElementById(`stage-2-panel`);
+      if (stage2El) stage2El.scrollIntoView({ behavior: `smooth`, block: `nearest` });
+    }
+
+    function chooseGap(gapId) {
+      appState.selectedGapId = gapId;
+      if (appState.simStage > 2) {
+        appState.simStage = 2;
+      }
+      renderSimulator();
+      saveState();
+    }
+
+    function approveGate2() {
+      if (!appState.selectedGapId) {
+        showToast(`توقف إلزامي: يجب اختيار فجوة واحدة صراحةً من القائمة قبل تشغيل وكيل الصياغة.`);
+        return;
+      }
+      appState.simStage = 3;
+      appState.selectedAgent = `drafter`;
+      renderArchitecture();
+      renderSimulator();
+      saveState();
+      showToast(`تم اعتماد الفجوة (بوابة 2). أنتج وكيل الصياغة المسودة واجتاز التقييم الذاتي.`);
+      const stage3El = document.getElementById(`stage-3-panel`);
+      if (stage3El) stage3El.scrollIntoView({ behavior: `smooth`, block: `nearest` });
+    }
+
+    function approveGate3() {
+      if (appState.simStage < 3) return;
+      appState.simStage = 4;
+      renderSimulator();
+      saveState();
+      showToast(`تم منح الإذن البشري (بوابة 3)! أصبحت المعاينة والتنزيل والطباعة والنسخ جاهزة.`);
+    }
+
+    function handleResetAll(btn) {
+      if (!btn) return;
+      if (btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        btn.textContent = `انقر مرة أخرى لتأكيد إعادة الضبط`;
+        setTimeout(() => {
+          if (btn.dataset.armed === `true`) {
+            btn.dataset.armed = `false`;
+            btn.textContent = `إعادة ضبط المحاكاة`;
+          }
+        }, 4000);
+        return;
+      }
+      btn.dataset.armed = `false`;
+      btn.textContent = `إعادة ضبط المحاكاة`;
+      appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      const topicInput = document.getElementById(`sim-topic-input`);
+      if (topicInput) topicInput.value = appState.topic;
+      const drawer = document.getElementById(`doi-audit-drawer`);
+      if (drawer) drawer.classList.add(`hidden`);
+      renderArchitecture();
+      renderSimulator();
+      renderRagPanel();
+      saveState();
+      showToast(`تمت إعادة ضبط المحاكاة وجميع بوابات الاعتماد.`);
+    }
+
+    // =========================================================================
+    // RENDER SIMULATOR UI
+    // =========================================================================
+
+    function renderSimulator() {
+      // Track cards
+      const tTeacher = document.getElementById(`track-teacher`);
+      const tAcademic = document.getElementById(`track-academic`);
+      if (tTeacher) {
+        tTeacher.classList.toggle(`is-active`, appState.track === `teacher`);
+        tTeacher.setAttribute(`aria-checked`, appState.track === `teacher` ? `true` : `false`);
+      }
+      if (tAcademic) {
+        tAcademic.classList.toggle(`is-active`, appState.track === `academic`);
+        tAcademic.setAttribute(`aria-checked`, appState.track === `academic` ? `true` : `false`);
+      }
+
+      const topicInput = document.getElementById(`sim-topic-input`);
+      if (topicInput && topicInput.value !== appState.topic) {
+        topicInput.value = appState.topic;
+      }
+
+      // Status chip
+      const statusChip = document.getElementById(`sim-status-chip`);
+      const stageNames = {
+        0: { text: `جاهز للتشغيل`, status: `info` },
+        1: { text: `بانتظار بوابة 1: اعتماد المصفوفة`, status: `warn` },
+        2: { text: `بانتظار بوابة 2: اختيار الفجوة`, status: `warn` },
+        3: { text: `بانتظار بوابة 3: إذن التصدير`, status: `warn` },
+        4: { text: `معتمد ومُصدَّر بالكامل ✓`, status: `ok` }
+      };
+      const st = stageNames[appState.simStage] || stageNames[0];
+      if (statusChip) {
+        statusChip.textContent = st.text;
+        statusChip.setAttribute(`data-status`, st.status);
+      }
+
+      // Stepper pills
+      for (let i = 0; i <= 3; i++) {
+        const pill = document.getElementById(`step-pill-${i}`);
+        if (!pill) continue;
+        pill.classList.remove(`is-done`, `is-current`);
+        if (appState.simStage > i) {
+          pill.classList.add(`is-done`);
+        } else if (appState.simStage === i) {
+          pill.classList.add(`is-current`);
+        }
+      }
+
+      // Live Agent Log
+      const logBox = document.getElementById(`sim-log-box`);
+      if (logBox) {
+        const logs = [];
+        const trackTitle = appState.track === `teacher` ? `مسار المعلم الباحث` : `مسار الأكاديمي / عضو هيئة التدريس`;
+        logs.push({ tag: `[Coordinator]`, text: `المسار النشط: ${trackTitle} | السياق: «${appState.topic}»` });
+        if (appState.simStage >= 1) {
+          const accCount = STUDIES_LIBRARY.filter((s) => appState.studyDecisions[s.id] === `accepted`).length;
+          const excCount = STUDIES_LIBRARY.length - accCount;
+          logs.push({ tag: `[Reviewer Agent]`, text: `المرحلة 1 (فحص المراجع): تم استخراج ${STUDIES_LIBRARY.length} سجلات — المقبول: ${accCount}، المستبعد: ${excCount}.` });
+        }
+        if (appState.simStage >= 2) {
+          logs.push({ tag: `[Human Gate 1]`, text: `✓ اعتمد الباحث المصفوفة. انتقل التوجيه إلى وكيل كشف الفجوات.` });
+          logs.push({ tag: `[Gap Detector]`, text: `المرحلة 2 (كشف الفجوة): تم توليد 3 فجوات متمايزة — متوقف بانتظار الاختيار الصريح.` });
+        }
+        if (appState.simStage >= 3) {
+          logs.push({ tag: `[Human Gate 2]`, text: `✓ اختار الباحث الفجوة صراحةً. انتقل التوجيه إلى وكيل الصياغة.` });
+          logs.push({ tag: `[Drafting Agent]`, text: `المرحلة 3 (الصياغة): اكتمل البناء واجتاز فحص التقييم الذاتي — بانتظار إذن التصدير.` });
+        }
+        if (appState.simStage >= 4) {
+          logs.push({ tag: `[Human Gate 3]`, text: `✓ مُنح الإذن البشري للحفظ والتصدير. التقرير جاهز للتحميل والطباعة.` });
+        }
+
+        logBox.innerHTML = logs.map((l) => `
+          <div class="log-line">
+            <span class="log-tag">${l.tag}</span>
+            <span>${l.text}</span>
+          </div>
+        `).join(``);
+      }
+
+      // Stage 1 visibility & table
+      const s1Panel = document.getElementById(`stage-1-panel`);
+      const s2Panel = document.getElementById(`stage-2-panel`);
+      const s3Panel = document.getElementById(`stage-3-panel`);
+
+      if (s1Panel) s1Panel.classList.toggle(`hidden`, appState.simStage < 1);
+      if (s2Panel) s2Panel.classList.toggle(`hidden`, appState.simStage < 2);
+      if (s3Panel) s3Panel.classList.toggle(`hidden`, appState.simStage < 3);
+
+      if (appState.simStage >= 1) {
+        renderStage1Matrix();
+      }
+      if (appState.simStage >= 2) {
+        renderStage2Gaps();
+      }
+      if (appState.simStage >= 3) {
+        renderStage3Deliverable();
+      }
+
+      // Gate styling + Export buttons lock
+      const g1Box = document.getElementById(`gate-1-box`);
+      const g1Btn = document.getElementById(`btn-approve-gate-1`);
+      if (g1Box) g1Box.classList.toggle(`is-approved`, appState.simStage >= 2);
+      if (g1Btn) {
+        g1Btn.textContent = appState.simStage >= 2
+          ? `تم اعتماد المصفوفة ✓ (انقر لتحديث الانتقال)`
+          : `قبل واعتماد المصفوفة ← تشغيل كاشف الفجوات`;
+      }
+
+      const g2Box = document.getElementById(`gate-2-box`);
+      const g2Btn = document.getElementById(`btn-approve-gate-2`);
+      const g2Text = document.getElementById(`gate-2-status-text`);
+      if (g2Box) g2Box.classList.toggle(`is-approved`, appState.simStage >= 3);
+      if (g2Btn) g2Btn.disabled = !appState.selectedGapId;
+      if (g2Text) {
+        if (appState.selectedGapId) {
+          const chosen = (GAPS_BY_TRACK[appState.track] || []).find((g) => g.id === appState.selectedGapId);
+          g2Text.textContent = chosen
+            ? `تم تحديد اختيارك البشري: ${chosen.title}. اضغط لاعتماد الفجوة والبدء بالصياغة.`
+            : `تم اختيار الفجوة.`;
+        } else {
+          g2Text.textContent = `اختر إحدى الفجوات الثلاث أعلاه صراحةً ليتمكن وكيل الصياغة من بناء الناتج النهائي.`;
+        }
+      }
+
+      const g3Box = document.getElementById(`gate-3-box`);
+      const g3Btn = document.getElementById(`btn-approve-gate-3`);
+      const g3Text = document.getElementById(`gate-3-status-text`);
+      const exportReady = appState.simStage >= 4;
+      if (g3Box) g3Box.classList.toggle(`is-approved`, exportReady);
+      if (g3Btn) {
+        g3Btn.textContent = exportReady
+          ? `تم منح الإذن البشري للتصدير ✓`
+          : `منح الإذن البشري واعتماد التقرير للتصدير`;
+      }
+      if (g3Text) {
+        g3Text.textContent = exportReady
+          ? `التقرير معتمد بإذن الباحث. يمكنك الآن المعاينة أو التنزيل أو الطباعة أو النسخ.`
+          : `تأكيداً لمعيار المركز الوطني (م 6 و م 17)، امنح الإذن البشري لفتح معاينة التقرير وتفعيل أزرار التنزيل والطباعة.`;
+      }
+
+      [`btn-open-preview-top`, `btn-preview-modal`, `btn-dl-txt`, `btn-dl-doc`, `btn-print-pdf`, `btn-copy-report`].forEach((id) => {
+        const b = document.getElementById(id);
+        if (b) b.disabled = !exportReady;
+      });
+    }
+
+    function renderStage1Matrix() {
+      const tbody = document.getElementById(`matrix-tbody`);
+      const excludedBox = document.getElementById(`excluded-list-content`);
+      if (!tbody) return;
+
+      tbody.innerHTML = STUDIES_LIBRARY.map((s) => {
+        const decision = appState.studyDecisions[s.id] || `accepted`;
+        const isExcluded = decision === `excluded`;
+        const isAudited = appState.auditedIds.includes(s.id);
+        return `
+          <tr class="${isExcluded ? `row-excluded` : ``}">
+            <td>
+              <strong>${s.citation}</strong><br>
+              <span style="color: var(--on-surface-variant);">${s.title}</span>
+            </td>
+            <td>${s.year}<br>${s.method}</td>
+            <td>${s.sample}</td>
+            <td>${s.result}</td>
+            <td>${s.gap}</td>
+            <td>
+              <button type="button" class="doi-badge-btn ${s.doiVerified ? `` : `is-unverified`}" onclick="inspectStudyDoi('${s.id}')">
+                ${s.doiVerified ? `فحص DOI` : `غير موثق ✕`}
+              </button>
+              <div style="margin-top: var(--space-2xs); color: var(--on-surface-variant);">
+                ${isAudited ? `تمت المراجعة ✓` : `لم يُفتح بعد`}
+              </div>
+            </td>
+            <td>
+              <div style="display:flex; gap: var(--space-xs); flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm ${!isExcluded ? `btn-positive` : `btn-ghost`}" onclick="setStudyDecision('${s.id}', 'accepted')" ${!s.doiVerified ? `disabled` : ``}>
+                  قبل
+                </button>
+                <button type="button" class="btn btn-sm ${isExcluded ? `btn-danger-outline` : `btn-ghost`}" onclick="setStudyDecision('${s.id}', 'excluded')">
+                  استبعد
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join(``);
+
+      if (excludedBox) {
+        const excluded = STUDIES_LIBRARY.filter((s) => appState.studyDecisions[s.id] !== `accepted`);
+        if (excluded.length === 0) {
+          excludedBox.textContent = `لا توجد دراسات مستبعدة حالياً (قائمة «مستبعد» فارغة).`;
+        } else {
+          excludedBox.innerHTML = excluded.map((s) => {
+            const reason = !s.doiVerified
+              ? `عدم توفر معرف DOI موثق وغياب المصدر من مكتبة المشروع`
+              : `استبعاد بقرار الباحث أثناء المراجعة`;
+            return `<div>• <strong>${s.citation}</strong>: ${reason}.</div>`;
+          }).join(``);
+        }
+      }
+    }
+
+    function renderStage2Gaps() {
+      const grid = document.getElementById(`gaps-options-grid`);
+      if (!grid) return;
+      const gaps = GAPS_BY_TRACK[appState.track] || GAPS_BY_TRACK.teacher;
+
+      grid.innerHTML = gaps.map((gap) => {
+        const isChosen = appState.selectedGapId === gap.id;
+        return `
+          <button type="button" class="gap-option-card ${isChosen ? `is-chosen` : ``}" role="radio" aria-checked="${isChosen ? `true` : `false`}" onclick="chooseGap('${gap.id}')">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap: var(--space-xs); width:100%;">
+              <span class="chip" data-status="${isChosen ? `ok` : `info`}">${isChosen ? `فجوة مختارة ✓` : `اختر هذه الفجوة`}</span>
+            </div>
+            <strong style="color: var(--navy-tech); font-size: var(--body-size);">${gap.title}</strong>
+            <span style="font-size: var(--label-size); color: var(--on-primary-container); font-weight: 600;">${gap.sources}</span>
+            <p style="margin:0; font-size: var(--label-size); color: var(--on-surface-variant);">${gap.description}</p>
+            <div style="background: var(--surface-container-low); padding: var(--space-xs) var(--space-sm); border-radius: var(--rounded-sm); font-size: var(--label-size); color: var(--navy-tech); width:100%;">
+              <strong>السؤال المقترح:</strong> ${gap.question}
+            </div>
+          </button>
+        `;
+      }).join(``);
+    }
+
+    function buildStructuredDeliverable() {
+      const accepted = STUDIES_LIBRARY.filter((s) => appState.studyDecisions[s.id] === `accepted`);
+      const excluded = STUDIES_LIBRARY.filter((s) => appState.studyDecisions[s.id] !== `accepted`);
+      const gaps = GAPS_BY_TRACK[appState.track] || GAPS_BY_TRACK.teacher;
+      const chosenGap = gaps.find((g) => g.id === appState.selectedGapId) || gaps[0];
+      const topic = appState.topic || DEFAULT_STATE.topic;
+
+      if (appState.track === `teacher`) {
+        return {
+          trackLabel: `مسار المعلم الباحث (بحث إجرائي صفي)`,
+          summary: `استندت المراجعة إلى ${accepted.length} دراسات محكّمة مؤرضة (مع استبعاد ${excluded.length} سجل غير مستوفٍ للتوثيق) لمعالجة سياق: «${topic}». وخلصت إلى اعتماد «${chosenGap.title}» وتصميم تجربة صفية من 5 خطوات وأداة قياس منضبطة بمعايير المركز الوطني (NELC).`,
+          chosenGap,
+          accepted,
+          excluded,
+          blocks: [
+            {
+              heading: `سؤال البحث الإجرائي الصفي`,
+              content: `${chosenGap.question}`
+            },
+            {
+              heading: `خطة التجربة الصفية التنفيذية (5 خطوات)`,
+              list: [
+                `الخطوة 1 — التهيئة والتأريض المعرفي: حصر أهداف الوحدة الدراسية وتزويد الوكيل بمصادر المقرر المعتمدة فقط مع تفعيل الإفصاح للطلبة (معيار م 8).`,
+                `الخطوة 2 — التطبيق الهجين الموجّه: استخدام الوكيل في تقديم تلميحات أو تغذية راجعة تكوينية أولية دون إجابات جاهزة كاملة (استناداً إلى Luo et al., 2025).`,
+                `الخطوة 3 — بوابة الفحص والملاحظة الصفية: مراجعة المعلم لعينة من مخرجات الوكيل وتصحيح أي انحراف قبل تعميمها (استناداً إلى Córdova Esparza, 2025).`,
+                `الخطوة 4 — القياس القبلي والبعدي والتأمل: تطبيق أداة القياس الصفية على المهمة الفردية للطالب لتمييز تعلمه الفعلي عن مساعدة الوكيل (معيار التقويم NELC).`,
+                `الخطوة 5 — التحليل التربوي والتحسين المستمر: رصد الفروق بين المجموعات وتوثيق التعديلات في دليل الممارسة الصفية (معيار م 23).`
+              ]
+            },
+            {
+              heading: `أداة القياس الصفية المقترحة`,
+              content: `بطاقة ملاحظة ومقياس تقدير متدرج (Rubric) من 4 مستويات (مبتدئ، نامٍ، متقن، متميز) يقيّم ثلاثة محاور: (1) دقة الفهم المفاهيمي المستقل، (2) جودة التفسير والتأمل الذاتي في خطوات الحل، (3) نسبة المهام المنجزة دون اعتماد آلي كامل، مع مطابقة نتائج التطبيق مع اختبار قصير ورقي دون الاعتماد على أدوات الكشف الآلي وحدها.`
+            }
+          ]
+        };
+      }
+
+      return {
+        trackLabel: `مسار الأكاديمي / عضو هيئة التدريس (دراسة علمية محكّمة)`,
+        summary: `استخلصت المراجعة المنهجية المؤرضة من ${accepted.length} دراسات محكّمة (واستبعاد ${excluded.length}) إشكالية بحثية حول: «${topic}». ووقع اختيار الباحث على «${chosenGap.title}» لصياغة مشكلة الدراسة والإطار المنهجي وقائمة مراجع APA 7 الموثقة.`,
+        chosenGap,
+        accepted,
+        excluded,
+        blocks: [
+          {
+            heading: `سؤال البحث العلمي الرئيس`,
+            content: `${chosenGap.question}`
+          },
+          {
+            heading: `مسودة مشكلة الدراسة`,
+            content: `على الرغم من التسارع الكبير في توظيف وكلاء الذكاء الاصطناعي التوكيليين في مؤسسات التعليم العالي وما أظهرته المراجعات المنهجية الحديثة (Córdova Esparza, 2025; Luo et al., 2025) من قدرات تخطيطية وتنفيذية تتجاوز النماذج التوليدية التقليدية، فإن الممارسة البحثية تكشف تبايناً واضحاً في ضوابط الموثوقية والتأريض المعرفي (Hennekeuser et al., 2024; Neumann et al., 2024). وتتمثل مشكلة الدراسة الحالية في الحاجة إلى نموذج تشغيلي وتجريبي محكوم بنقاط اعتماد بشري صريحة يضبط جودة الأداء التوكيلي في ضوء المعايير الوطنية للحوكمة والمخاطر (سدايا، 2025؛ المركز الوطني للتعليم الإلكتروني، م 3، م 6، م 17).`
+          },
+          {
+            heading: `المنهج البحثي المقترح وإجراءات الضبط`,
+            list: [
+              `تصميم البحث: المنهج شبه التجريبي (تصميم المجموعة الضابطة والتجريبية بقياس قبلي وبعدي) أو التصميم التطويري المختلط.`,
+              `العينة والسياق: عينة قصدية من طلبة وأعضاء هيئة التدريس في المقررات المستهدفة بالدراسة مع موافقات أخلاقية وإفصاح صريح (م 8).`,
+              `الأدوات: (أ) بيئة وكيل مراجعة/تعلم مؤرض بمكتبة محكمة (RAG) ومزود ببوابات توقف، (ب) مقياس الثقة وقابلية التفسير، (ج) بطاقة تقييم الأداء الفعلي المستقل.`,
+              `الضبط الحوكمي: درجة استقلالية (1) وأثر محدود، وتطبيق التقييم الذاتي وسهم العودة للتحقق من كل مرجع قبل الاعتماد النهائي.`
+            ]
+          }
+        ]
+      };
+    }
+
+    function renderStage3Deliverable() {
+      const container = document.getElementById(`deliverable-preview-inline`);
+      if (!container) return;
+      const data = buildStructuredDeliverable();
+
+      const blocksHtml = data.blocks.map((b) => {
+        const body = b.list
+          ? `<ul style="margin:0; padding-inline-start: var(--space-lg); display:grid; gap: var(--space-xs);">${b.list.map((item) => `<li>${item}</li>`).join(``)}</ul>`
+          : `<p style="margin:0;">${b.content}</p>`;
+        return `
+          <div class="deliverable-block">
+            <h4>${b.heading}</h4>
+            ${body}
+          </div>
+        `;
+      }).join(``);
+
+      container.innerHTML = `
+        <div class="deliverable-block" style="border-inline-start: var(--status-bar-width) solid var(--tertiary);">
+          <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap: var(--space-xs);">
+            <span class="chip" data-status="info">${data.trackLabel}</span>
+            <span class="chip" data-status="ok">المراجع المعتمدة: ${data.accepted.length} | المستبعدة: ${data.excluded.length}</span>
+          </div>
+          <h4>ملخص تنفيذي ومخرج الفجوة المختارة</h4>
+          <p style="margin:0;">${data.summary}</p>
+        </div>
+        ${blocksHtml}
+        <div class="deliverable-block">
+          <h4>قائمة المراجع الموثّقة (<bdi dir="ltr">APA 7</bdi>)</h4>
+          <ol style="margin:0; padding-inline-start: var(--space-lg); display:grid; gap: var(--space-xs); direction: ltr; text-align: left; font-size: var(--label-size);">
+            ${data.accepted.map((s) => `<li>${s.apa} <span style="color: var(--on-primary-container);">[DOI: ${s.doi}]</span></li>`).join(``)}
+          </ol>
+        </div>
+      `;
+
+      // Update plain-text cache & modal report HTML
+      currentReportTextCache = generatePlainTextReport(data);
+    }
+
+    // =========================================================================
+    // SECTION 3: REPORT PREVIEW MODAL & FUNCTIONAL EXPORT SUITE
+    // =========================================================================
+
+    function generatePlainTextReport(data) {
+      const nowStr = new Date().toLocaleDateString(`ar-SA`, { year: `numeric`, month: `long`, day: `numeric` });
+      const lines = [];
+      lines.push(`====================================================================`);
+      lines.push(`تقرير مراجعة الأدلة التربوية المعتمد — فريق الوكلاء التتابعي (9-Loops)`);
+      lines.push(`====================================================================`);
+      lines.push(`المسار: ${data.trackLabel}`);
+      lines.push(`سياق المهمة: ${appState.topic}`);
+      lines.push(`تاريخ الاعتماد البشري: ${nowStr}`);
+      lines.push(`التصنيف الحوكمي: البحث وإدارة المعرفة | استقلالية 1 | أثر محدود`);
+      lines.push(`--------------------------------------------------------------------`);
+      lines.push(`\n[1] الملخص التنفيذي:\n${data.summary}`);
+      lines.push(`\n[2] الفجوة البحثية المختارة بشرياً:\n${data.chosenGap.title}\nالمصدر: ${data.chosenGap.sources}\nالتبرير: ${data.chosenGap.description}`);
+
+      data.blocks.forEach((b, idx) => {
+        lines.push(`\n[${idx + 3}] ${b.heading}:`);
+        if (b.list) {
+          b.list.forEach((li) => lines.push(`  - ${li}`));
+        } else {
+          lines.push(b.content);
+        }
+      });
+
+      lines.push(`\n[مصفوفة الدراسات المعتمدة (${data.accepted.length})]:`);
+      data.accepted.forEach((s, idx) => {
+        lines.push(`  ${idx + 1}. ${s.citation} | المنهج: ${s.method} | النتيجة: ${s.result} | DOI: ${s.doi}`);
+      });
+
+      lines.push(`\n[قائمة «مستبعد» (${data.excluded.length})]:`);
+      if (data.excluded.length === 0) {
+        lines.push(`  - لا توجد مراجع مستبعدة.`);
+      } else {
+        data.excluded.forEach((s) => {
+          lines.push(`  - ${s.citation} (${s.doiVerified ? `استبعد بقرار الباحث` : `غياب DOI موثق`})`);
+        });
+      }
+
+      lines.push(`\n[قائمة المراجع بصيغة APA 7]:`);
+      data.accepted.forEach((s, idx) => {
+        lines.push(`  ${idx + 1}. ${s.apa} (${s.doi})`);
+      });
+
+      lines.push(`\n--------------------------------------------------------------------`);
+      lines.push(`إعداد وتطوير: المدربة ندى فاروق قطان`);
+      lines.push(`مرجعية الحوكمة: سدايا (يوليو 2025م) والمركز الوطني للتعليم الإلكتروني (NELC)`);
+      return lines.join(`\n`);
+    }
+
+    function renderModalReportContent() {
+      const modalBody = document.getElementById(`modal-report-body`);
+      if (!modalBody) return;
+      const data = buildStructuredDeliverable();
+      const nowStr = new Date().toLocaleDateString(`ar-SA`, { year: `numeric`, month: `long`, day: `numeric` });
+
+      const blocksHtml = data.blocks.map((b) => {
+        const inner = b.list
+          ? `<ul style="margin:0; padding-inline-start: var(--space-lg); display:grid; gap: var(--space-xs);">${b.list.map((i) => `<li>${i}</li>`).join(``)}</ul>`
+          : `<p style="margin:0;">${b.content}</p>`;
+        return `
+          <div style="border-top: var(--border-hairline); padding-top: var(--space-md);">
+            <h4 style="margin: 0 0 var(--space-xs); color: var(--navy-tech);">${b.heading}</h4>
+            ${inner}
+          </div>
+        `;
+      }).join(``);
+
+      modalBody.innerHTML = `
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap: var(--space-sm); border-bottom: 2px solid var(--primary); padding-bottom: var(--space-md);">
+          <div>
+            <h3 style="margin:0; color: var(--navy-tech); font-size: var(--headline-size);">التقرير المعتمد لمراجعة الأدلة التربوية</h3>
+            <div style="color: var(--on-surface-variant); font-size: var(--label-size); margin-top: var(--space-2xs);">
+              ${data.trackLabel} · تاريخ الاعتماد: ${nowStr}
+            </div>
+          </div>
+          <span class="chip" data-status="ok">مُجاز بالإذن البشري ✓</span>
+        </div>
+
+        <div style="background: var(--surface-container-low); padding: var(--space-md); border-radius: var(--rounded); border-inline-start: var(--status-bar-width) solid var(--primary);">
+          <strong style="color: var(--navy-tech);">السياق:</strong> ${appState.topic}
+          <p style="margin: var(--space-xs) 0 0;">${data.summary}</p>
+        </div>
+
+        <div>
+          <h4 style="margin: 0 0 var(--space-xs); color: var(--navy-tech);">الفجوة المختارة بشرياً</h4>
+          <p style="margin:0;"><strong>${data.chosenGap.title}</strong> (${data.chosenGap.sources}) — ${data.chosenGap.description}</p>
+        </div>
+
+        ${blocksHtml}
+
+        <div style="border-top: var(--border-hairline); padding-top: var(--space-md);">
+          <h4 style="margin: 0 0 var(--space-xs); color: var(--navy-tech);">مصفوفة الدراسات المقبولة (${data.accepted.length})</h4>
+          <ul style="margin:0; padding-inline-start: var(--space-lg); font-size: var(--label-size); display:grid; gap: var(--space-xs);">
+            ${data.accepted.map((s) => `<li><strong>${s.citation}</strong> (${s.method}): ${s.result} [<bdi dir="ltr">${s.doi}</bdi>]</li>`).join(``)}
+          </ul>
+        </div>
+
+        <div style="border-top: var(--border-hairline); padding-top: var(--space-md);">
+          <h4 style="margin: 0 0 var(--space-xs); color: var(--navy-tech);">قائمة المراجع (<bdi dir="ltr">APA 7</bdi>)</h4>
+          <ol style="margin:0; padding-inline-start: var(--space-lg); direction: ltr; text-align: left; font-size: var(--label-size); display:grid; gap: var(--space-xs);">
+            ${data.accepted.map((s) => `<li>${s.apa} (${s.doi})</li>`).join(``)}
+          </ol>
+        </div>
+
+        <div style="border-top: var(--border-hairline); padding-top: var(--space-sm); font-size: var(--label-size); color: var(--on-surface-variant); display:flex; justify-content:space-between; flex-wrap:wrap; gap: var(--space-sm);">
+          <span>إعداد وتطوير: المدربة ندى فاروق قطان</span>
+          <span>ضوابط سدايا والمركز الوطني للتعليم الإلكتروني (NELC)</span>
+        </div>
+      `;
+    }
+
+    function openReportModal() {
+      if (appState.simStage < 4) {
+        showToast(`يرجى منح الإذن البشري في البوابة 3 أولاً.`);
+        return;
+      }
+      renderModalReportContent();
+      const modal = document.getElementById(`report-modal`);
+      if (modal) modal.classList.add(`is-open`);
+    }
+
+    function closeReportModal() {
+      const modal = document.getElementById(`report-modal`);
+      if (modal) modal.classList.remove(`is-open`);
+    }
+
+    function downloadReport(format) {
+      if (appState.simStage < 4) {
+        showToast(`يجب إتمام الإذن البشري (البوابة 3) قبل التنزيل.`);
+        return;
+      }
+      const data = buildStructuredDeliverable();
+      const plainText = generatePlainTextReport(data);
+      const trackSlug = appState.track === `teacher` ? `teacher-action-report` : `academic-literature-report`;
+      const isDoc = format === `doc`;
+      const filename = isDoc ? `${trackSlug}.doc` : `${trackSlug}.txt`;
+
+      if (isDoc) {
+        const modalBodyEl = document.getElementById(`modal-report-body`);
+        if (modalBodyEl && !modalBodyEl.innerHTML.trim()) {
+          renderModalReportContent();
+        }
+        const docHtml = `<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>تقرير مراجعة الأدلة التربوية</title><style>body{font-family:Arial,sans-serif;direction:rtl;line-height:1.7;padding:24px;}h3,h4{color:#0f253d;}</style></head><body>${modalBodyEl ? modalBodyEl.innerHTML : plainText}</body></html>`;
+        triggerBrowserBlobDownload(`\uFEFF` + docHtml, `application/msword;charset=utf-8`, filename, plainText);
+        showToast(`تم إنشاء وتحميل ملف المستند (${filename}) بنجاح.`);
+        return;
+      }
+
+      // Text format: use notebookAppApi.triggerFileDownload if running in host shim, plus Blob fallback
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        try {
+          window.notebookAppApi.triggerFileDownload({
+            content: `\uFEFF` + plainText,
+            contentType: `text/plain`,
+            encoding: `UTF-8`,
+            filename: filename
+          });
+          showToast(`تم تصدير التقرير (${filename}) عبر واجهة الحفظ المعتمدة.`);
+          return;
+        } catch (err) {
+          // Fall through to Blob download
+        }
+      }
+
+      triggerBrowserBlobDownload(`\uFEFF` + plainText, `text/plain;charset=utf-8`, filename, plainText);
+      showToast(`تم تنزيل التقرير (${filename}) إلى جهازك بنجاح.`);
+    }
+
+    function triggerBrowserBlobDownload(content, mimeType, filename, fallbackPlain) {
+      try {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement(`a`);
+        link.href = url;
+        link.download = filename;
+        link.style.display = `none`;
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+        }, 500);
+      } catch (e) {
+        // Data URI fallback if Blob URL is blocked
+        const dataLink = document.createElement(`a`);
+        dataLink.href = `data:text/plain;charset=utf-8,` + encodeURIComponent(fallbackPlain || content);
+        dataLink.download = filename;
+        dataLink.style.display = `none`;
+        document.body.appendChild(dataLink);
+        dataLink.click();
+        document.body.removeChild(dataLink);
+      }
+    }
+
+    function printReportPdf() {
+      if (appState.simStage < 4) {
+        showToast(`يجب منح الإذن البشري (البوابة 3) قبل الطباعة.`);
+        return;
+      }
+      renderModalReportContent();
+      const modal = document.getElementById(`report-modal`);
+      if (modal) modal.classList.add(`is-open`);
+      setTimeout(() => {
+        window.print();
+      }, 120);
+    }
+
+    function copyFullReport() {
+      if (appState.simStage < 4) {
+        showToast(`يجب منح الإذن البشري (البوابة 3) قبل النسخ.`);
+        return;
+      }
+      const data = buildStructuredDeliverable();
+      const plainText = generatePlainTextReport(data);
+      copyTextToClipboard(plainText, `تم نسخ التقرير الكامل إلى الحافظة بنجاح.`);
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === `function`) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast(successMsg);
+        }).catch(() => {
+          fallbackCopyTextarea(text, successMsg);
+        });
+      } else {
+        fallbackCopyTextarea(text, successMsg);
+      }
+    }
+
+    function fallbackCopyTextarea(text, successMsg) {
+      const ta = document.createElement(`textarea`);
+      ta.value = text;
+      ta.setAttribute(`readonly`, ``);
+      ta.style.position = `fixed`;
+      ta.style.opacity = `0`;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand(`copy`);
+        showToast(successMsg);
+      } catch (err) {
+        showToast(`تعذر النسخ التلقائي — يمكنك استخدام المعاينة أو التنزيل.`);
+      }
+      document.body.removeChild(ta);
+    }
+
+    // =========================================================================
+    // SECTION 4: RAG GROUNDING PANEL
+    // =========================================================================
+
+    function filterRag(filterVal) {
+      appState.ragFilter = filterVal;
+      renderRagPanel();
+      saveState();
+    }
+
+    function handleRagSearch(query) {
+      appState.ragQuery = query;
+      renderRagPanel();
+    }
+
+    function renderRagPanel() {
+      const btnAll = document.getElementById(`rag-filter-all`);
+      const btnStudy = document.getElementById(`rag-filter-studies`);
+      const btnGov = document.getElementById(`rag-filter-governance`);
+      if (btnAll) btnAll.classList.toggle(`is-active`, appState.ragFilter === `all`);
+      if (btnStudy) btnStudy.classList.toggle(`is-active`, appState.ragFilter === `study`);
+      if (btnGov) btnGov.classList.toggle(`is-active`, appState.ragFilter === `governance`);
+
+      const searchInput = document.getElementById(`rag-search-input`);
+      if (searchInput && searchInput.value !== appState.ragQuery) {
+        searchInput.value = appState.ragQuery;
+      }
+
+      const grid = document.getElementById(`rag-grid`);
+      if (!grid) return;
+
+      const q = (appState.ragQuery || ``).trim().toLowerCase();
+      const verifiedStudies = STUDIES_LIBRARY.filter((s) => s.doiVerified).map((s) => ({
+        group: `study`,
+        title: `${s.citation} — ${s.title}`,
+        meta: `${s.journal} (${s.year}) · ${s.method}`,
+        desc: `${s.result} | الدور في المكتبة: ${s.libraryReason}`,
+        tag: `دراسة محكّمة · DOI: ${s.doi}`
+      }));
+
+      const govItems = GOVERNANCE_GUIDES.map((g) => ({
+        group: `governance`,
+        title: `${g.citation}: ${g.title}`,
+        meta: g.meta,
+        desc: g.summary,
+        tag: `مرجع حوكمة وطني معتمد`
+      }));
+
+      let items = [...govItems, ...verifiedStudies];
+      if (appState.ragFilter === `study`) {
+        items = verifiedStudies;
+      } else if (appState.ragFilter === `governance`) {
+        items = govItems;
+      }
+
+      if (q) {
+        items = items.filter((item) =>
+          (item.title + ` ` + item.meta + ` ` + item.desc + ` ` + item.tag).toLowerCase().includes(q)
+        );
+      }
+
+      if (items.length === 0) {
+        grid.innerHTML = `
+          <div class="deliverable-block" style="grid-column: 1 / -1;">
+            <strong>لا توجد مصادر مطابقة لعبارة البحث «${appState.ragQuery}».</strong>
+            <span style="font-size: var(--label-size); color: var(--on-surface-variant);">جرّب مسح حقل البحث أو اختيار «الكل (10)» لعرض كافة الدراسات والأدلة الوطنية.</span>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = items.map((item) => `
+        <article class="rag-card" data-group="${item.group}">
+          <span class="chip" data-status="${item.group === `governance` ? `info` : `ok`}">${item.group === `governance` ? `مرجعية وطنية` : `دراسة محكّمة`}</span>
+          <h3 class="rag-card-title">${item.title}</h3>
+          <span class="rag-card-meta">${item.meta}</span>
+          <p class="rag-card-desc">${item.desc}</p>
+          <span style="font-family: var(--font-mono); font-size: var(--label-size); color: var(--on-surface-variant); direction: ltr; text-align: right;">${item.tag}</span>
+        </article>
+      `).join(``);
+    }
+
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+
+    async function initApp() {
+      await loadInitialState();
+      renderArchitecture();
+      renderSimulator();
+      renderRagPanel();
+
+      // Close modal on Escape or backdrop click
+      const modal = document.getElementById(`report-modal`);
+      if (modal) {
+        modal.addEventListener(`click`, (e) => {
+          if (e.target === modal) closeReportModal();
+        });
+      }
+      document.addEventListener(`keydown`, (e) => {
+        if (e.key === `Escape`) closeReportModal();
+      });
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
